@@ -1,6 +1,3 @@
-//! Exact on-disk text format of the folder database (`#vita-db-v1`) and tolerance of malformed
-//! lines: a damaged line is skipped or loses only the damaged field, never the whole database.
-
 use syncthing_core::local_db::{FolderDb, LocalEntry};
 use syncthing_core::{BepBlockInfo, BepVersionCounter, DeviceId};
 
@@ -61,7 +58,6 @@ fn test_serialized_text_has_the_exact_format() {
     assert_eq!(parsed.max_sequence, 3);
     assert_eq!(parsed.entries, db.entries);
 
-    // Legacy 9-column format remains backwards-compatible.
     let legacy = concat!(
         "#vita-db-v1\tabc\t3\n",
         "F\t0\t3\t10\t11\t1\t1f:42\t0:3:01ff\ta|b\n",
@@ -95,8 +91,6 @@ fn test_header_must_be_the_exact_magic_with_three_fields() {
     assert!(db.entries.is_empty());
 }
 
-/// Lines with the wrong number of fields and lines without a name are skipped; the lines around
-/// them are kept.
 #[test]
 fn test_lines_with_a_wrong_field_count_or_no_name_are_skipped() {
     let text = concat!(
@@ -111,13 +105,10 @@ fn test_lines_with_a_wrong_field_count_or_no_name_are_skipped() {
     let db = FolderDb::parse(text).expect("parse");
     let mut names: Vec<&str> = db.entries.keys().map(String::as_str).collect();
     names.sort_unstable();
-    // The name is the last field: extra tabs stay part of it.
     assert_eq!(names, vec!["after.txt\textra", "good.txt", "last.txt"]);
     assert_eq!(db.max_sequence, 3);
 }
 
-/// Damaged version counters and block descriptions are dropped one by one; the rest of the line
-/// (the entry itself) is kept.
 #[test]
 fn test_damaged_versions_and_blocks_are_dropped_individually() {
     let text = concat!(
@@ -150,7 +141,6 @@ fn test_damaged_versions_and_blocks_are_dropped_individually() {
 
 #[test]
 fn test_flags_and_numbers_fall_back_to_safe_values() {
-    // Only the flag `1` marks a tombstone and only `D` a directory; bad numbers become zero.
     let text = concat!(
         "#vita-db-v1\t1\t0\n",
         "D\t1\tx\ty\tz\tq\t\t\tdir-tomb\n",

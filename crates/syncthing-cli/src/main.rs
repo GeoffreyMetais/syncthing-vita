@@ -1,5 +1,3 @@
-//! Entry point: parses the command line and runs the command.
-
 use clap::Parser;
 use syncthing_cli::cli::Cli;
 use syncthing_cli::commands;

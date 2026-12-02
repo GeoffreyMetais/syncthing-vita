@@ -1,6 +1,3 @@
-//! Share access mode: read & write or read only (Syncthing "Receive Only"), and revert of a
-//! read-only share's local changes.
-
 mod common;
 
 use common::{draw, press, rects_of, tap_rect, temp_test_dir};
@@ -19,7 +16,6 @@ use vita_syncthing_app::ui::theme::HINT_Y;
 
 const PEER: DeviceId = DeviceId([0x42; 32]);
 
-/// State with one share `saves` linked to `PEER`, its `ManageDevices` modal open.
 fn setup(name: &str) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);
@@ -58,7 +54,6 @@ fn test_new_share_is_read_write_and_mode_is_saved() {
 
     ShareModeService::toggle(&mut state, &repo, 0);
     assert_eq!(state.shares[0].mode, ShareMode::ReadOnly);
-    // The worker restarts with the new mode, which survives a restart of the app.
     assert!(state.config_dirty);
     assert!(matches!(
         &state.toast_msg,
@@ -76,7 +71,6 @@ fn test_new_share_is_read_write_and_mode_is_saved() {
 
     ShareModeService::toggle(&mut state, &repo, 0);
     assert_eq!(repo.load_shares()[0].mode, ShareMode::ReadWrite);
-    // A stale index is ignored.
     ShareModeService::toggle(&mut state, &repo, 7);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -97,13 +91,11 @@ fn test_legacy_shares_cfg_without_mode_is_read_write() {
 fn test_manage_devices_l_button_switches_mode() {
     let (dir, repo, mut state) = setup("share-mode-modal");
 
-    // `L` switches the mode without closing the dialog.
     draw(&mut state);
     press(&mut state, &repo, BTN_L);
     assert_eq!(state.shares[0].mode, ShareMode::ReadOnly);
     assert!(matches!(state.modal, ModalDialog::ManageDevices { .. }));
 
-    // Touching the mode button cycles ReadOnly -> SendOnly -> ReadWrite.
     let button = rects_of(&mut state, UiAction::Press(PadKey::L))[0];
     tap_rect(&mut state, &repo, button);
     assert_eq!(state.shares[0].mode, ShareMode::SendOnly);
@@ -148,13 +140,11 @@ fn test_mode_button_fits_in_every_language() {
 fn test_revert_needs_a_read_only_share_and_a_confirmation() {
     let (dir, repo, mut state) = setup("share-mode-revert-confirm");
 
-    // A read & write share has nothing to revert: `START` does nothing and no button is shown.
     draw(&mut state);
     assert!(rects_of(&mut state, UiAction::Press(PadKey::Start)).is_empty());
     press(&mut state, &repo, BTN_START);
     assert!(matches!(state.modal, ModalDialog::ManageDevices { .. }));
 
-    // Read only: `START` asks for confirmation; `Circle` cancels back to the devices dialog.
     ShareModeService::toggle(&mut state, &repo, 0);
     press(&mut state, &repo, BTN_START);
     assert_eq!(
@@ -168,7 +158,6 @@ fn test_revert_needs_a_read_only_share_and_a_confirmation() {
     ));
     assert!(state.pending_reverts.is_empty());
 
-    // `Cross` confirms: the request waits for the worker, and a sync starts if none runs.
     press(&mut state, &repo, BTN_START);
     state.sync_in_progress = false;
     state.session_connected = false;
@@ -200,7 +189,6 @@ fn test_revert_by_touch() {
     let confirm = rects_of(&mut state, UiAction::Press(PadKey::Cross))[0];
     assert_eq!(tap_rect(&mut state, &repo, confirm), UserCommand::None);
     assert_eq!(state.pending_reverts, vec!["saves".to_owned()]);
-    // A stale or read & write share is never reverted.
     assert_eq!(
         ShareModeService::request_revert(&mut state, &repo, 9),
         UserCommand::None
@@ -276,7 +264,6 @@ fn test_toggle_switches_mode_saves_and_reports_each_direction() {
         .iter()
         .any(|l| l == "Share saves is now read & write"));
 
-    // An unknown share is ignored.
     state.config_dirty = false;
     ShareModeService::toggle(&mut state, &repo, 5);
     assert!(!state.config_dirty);
@@ -287,7 +274,6 @@ fn test_toggle_switches_mode_saves_and_reports_each_direction() {
 fn test_revert_request_is_queued_once_and_only_for_read_only_shares() {
     let (dir, repo, mut state) = setup("share-mode-revert-queue");
 
-    // Read & write: refused, nothing queued.
     assert_eq!(
         ShareModeService::request_revert(&mut state, &repo, 0),
         UserCommand::None
@@ -305,7 +291,6 @@ fn test_revert_request_is_queued_once_and_only_for_read_only_shares() {
         ShareModeService::request_revert(&mut state, &repo, 0),
         UserCommand::StartSync
     );
-    // A second request for the same folder is not queued twice.
     assert_eq!(
         ShareModeService::request_revert(&mut state, &repo, 0),
         UserCommand::StartSync
@@ -317,7 +302,6 @@ fn test_revert_request_is_queued_once_and_only_for_read_only_shares() {
         .iter()
         .any(|l| l == "Revert of local changes requested for saves"));
 
-    // With a worker already syncing, the revert waits for it: no new sync is started.
     state.sync_in_progress = true;
     assert_eq!(
         ShareModeService::request_revert(&mut state, &repo, 0),

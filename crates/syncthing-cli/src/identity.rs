@@ -1,5 +1,3 @@
-//! Persistent device identity: a 32-byte seed stored in the home directory.
-
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::Path;
@@ -11,9 +9,6 @@ use crate::paths::SEED_FILE;
 const SEED_LEN: usize = 32;
 const URANDOM: &str = "/dev/urandom";
 
-/// Loads the device identity from `home/device_seed.bin`, creating the seed on first use.
-///
-/// A missing seed is generated from `/dev/urandom`; there is no fallback random source.
 pub fn load_or_create_identity(home: &Path) -> io::Result<DeviceIdentity> {
     let seed_path = home.join(SEED_FILE);
     let seed = match fs::read(&seed_path) {
@@ -47,13 +42,11 @@ fn random_seed() -> io::Result<[u8; SEED_LEN]> {
     Ok(seed)
 }
 
-/// Writes the seed through a temporary file, then renames it into place.
 fn write_seed(home: &Path, seed_path: &Path, seed: &[u8; SEED_LEN]) -> io::Result<()> {
     let tmp_path = home.join(format!("{SEED_FILE}.tmp"));
     let _ = fs::remove_file(&tmp_path);
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
-    // The seed is the private key: never readable by other users, not even briefly.
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;

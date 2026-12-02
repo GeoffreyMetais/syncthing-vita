@@ -1,6 +1,3 @@
-//! Known remote devices (`DeviceRegistry`): peers seen on the LAN, devices added by ID and the
-//! upgrade of a Short ID placeholder to the full ID a TLS session proved.
-
 use syncthing_core::DeviceId;
 
 use crate::domain::defaults::MAX_DISCOVERED_PEERS;
@@ -10,11 +7,6 @@ use crate::infrastructure::ConfigRepository;
 pub struct DeviceRegistry;
 
 impl DeviceRegistry {
-    /// Passively records a LAN peer discovered via UDP 21027 without automatically linking or
-    /// connecting to it. An announcement is not authenticated (anyone on the LAN can send any
-    /// ID), so it never upgrades a Short ID placeholder: that only happens once a TLS session
-    /// proved the peer owns the ID ([`Self::upsert_device`]). At most `MAX_DISCOVERED_PEERS`
-    /// unpaired peers are listed.
     pub fn register_discovered_peer(
         state: &mut AppState,
         device_id: DeviceId,
@@ -47,7 +39,6 @@ impl DeviceRegistry {
         }
     }
 
-    /// Replaces a Short ID placeholder by the full ID it stood for in every share.
     fn relink_upgraded_device(state: &mut AppState, placeholder: DeviceId, new_id: DeviceId) {
         for s in &mut state.shares {
             for id in &mut s.shared_devices {
@@ -59,8 +50,6 @@ impl DeviceRegistry {
         }
     }
 
-    /// Registers or updates an approved/paired Syncthing device and links any unassigned shares.
-    /// Automatically upgrades any user-added Short ID placeholder matching `device_id` to the full 32-byte ID.
     pub fn upsert_device(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -112,9 +101,6 @@ impl DeviceRegistry {
         repo.save_shares(&state.shares);
     }
 
-    /// Parses and adds a Syncthing device from user input (7+ char Short ID, full 56-char ID, or `ID@ip[:port]`).
-    /// Links the device to `share_idx` if `Some`.
-    /// Returns `Ok((resolved_device_id, device_name, is_short_placeholder))`.
     pub fn add_device_by_input(
         state: &mut AppState,
         repo: &ConfigRepository,

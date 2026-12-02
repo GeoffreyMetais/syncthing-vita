@@ -1,5 +1,3 @@
-//! `ShareCreation`: a new share is only kept once a device is linked in `ManageDevices`.
-
 mod common;
 
 use common::{press, temp_test_dir};
@@ -22,11 +20,9 @@ fn test_share_without_linked_device_is_discarded() {
     assert!(state.is_share_creation_incomplete(idx));
     assert!(matches!(state.modal, ModalDialog::ManageDevices { .. }));
 
-    // `Triangle` only scans the LAN when no device is known: here it does nothing
     assert_eq!(press(&mut state, &repo, BTN_TRIANGLE), UserCommand::None);
     assert!(matches!(state.modal, ModalDialog::ManageDevices { .. }));
 
-    // Closing the modal discards the share
     press(&mut state, &repo, BTN_CIRCLE);
     assert_eq!(state.modal, ModalDialog::None);
     assert!(state.shares.is_empty());
@@ -45,7 +41,7 @@ fn test_share_with_linked_device_is_kept() {
     DeviceRegistry::upsert_device(&mut state, &repo, dev_id, "Laptop", "192.168.1.5:22000");
 
     let idx = ShareCreation::begin(&mut state, &repo, "new", "New", &format!("{}/new", dir));
-    press(&mut state, &repo, BTN_CROSS); // link the first device
+    press(&mut state, &repo, BTN_CROSS);
     assert!(!state.is_share_creation_incomplete(idx));
 
     press(&mut state, &repo, BTN_CIRCLE);
@@ -83,16 +79,13 @@ fn test_selecting_a_folder_in_files_tab_starts_share_creation() {
     let repo = ConfigRepository::new(&format!("{dir}/.appdata"));
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
 
-    // Overview -> Files
     press(&mut state, &repo, BTN_R);
     assert_eq!(state.active_tab, ActiveTab::FolderPicker);
     assert_eq!(state.picker.mode, PickerMode::CreateNewShare);
     assert_eq!(state.picker.items[0].path, format!("{}/saves", dir));
 
-    // Right enters page content from sidebar
     press(&mut state, &repo, BTN_RIGHT);
 
-    // Cross on the "saves/" folder opens device linking for a new pending share
     press(&mut state, &repo, BTN_CROSS);
     assert_eq!(state.active_tab, ActiveTab::Dashboard);
     assert_eq!(state.shares.len(), 1);
@@ -124,7 +117,6 @@ fn test_already_shared_folders_are_not_selectable_in_files_tab() {
     assert_eq!(state.picker.items[0].path, saves);
     assert!(state.picker.items[0].is_shared);
 
-    // Neither selecting nor opening the shared folder does anything
     press(&mut state, &repo, BTN_CROSS);
     press(&mut state, &repo, BTN_TRIANGLE);
     assert_eq!(state.modal, ModalDialog::None);
@@ -135,7 +127,6 @@ fn test_already_shared_folders_are_not_selectable_in_files_tab() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Prepares the `Files` tab (share creation) at the browser root `ux0:`.
 fn files_tab_at_root(state: &mut AppState, repo: &ConfigRepository) {
     use vita_syncthing_app::domain::{ActiveTab, NavFocus, PickerMode};
     state.active_tab = ActiveTab::FolderPicker;
@@ -163,12 +154,10 @@ fn test_default_share_presets_are_listed_first_at_files_root() {
         assert_eq!(item.path, *path);
         assert!(item.is_preset && item.template.is_some() && !item.is_shared);
     }
-    // Then the root's subfolders, without a "Share this folder" row.
     assert!(state.picker.items[presets.len()..]
         .iter()
         .all(|i| i.template.is_none() && !i.is_preset));
 
-    // Presets are not repeated in subfolders.
     state.picker.current_dir = dir.clone();
     FolderBrowser::refresh(&mut state, &repo);
     assert!(state.picker.items.iter().all(|i| i.template.is_none()));
@@ -183,7 +172,6 @@ fn test_already_shared_presets_are_not_listed_in_files_tab() {
     let dir = temp_test_dir("files-tab-presets-shared");
     let repo = ConfigRepository::new(&dir);
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
-    // First preset shared under its folder ID, second one through its target folder.
     let (fid0, label0, path0) = NEW_SHARE_TEMPLATES[0];
     let (_, _, path1) = NEW_SHARE_TEMPLATES[1];
     ShareService::create_share(&mut state, &repo, fid0, label0, &format!("{}/x", dir));
@@ -233,7 +221,6 @@ fn begin_from_path_derives_the_folder_id_and_label_from_the_folder_name() {
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
     state.picker.mode = vita_syncthing_app::domain::PickerMode::CreateNewShare;
 
-    // Spaces and capitals become a clean folder ID; `-` and `_` are kept; the label keeps the name.
     let chosen = format!("{}/My Save_Data-1/", dir);
     let idx = ShareCreation::begin_from_path(&mut state, &repo, &chosen);
     assert_eq!(state.shares[idx].folder_id, "my-save_data-1");
@@ -258,7 +245,6 @@ fn begin_from_path_derives_the_folder_id_and_label_from_the_folder_name() {
         }
     );
 
-    // A folder named `ux0` has no usable name: the fallback folder ID is used.
     let fallback = format!("{}/ux0/", dir);
     let idx = ShareCreation::begin_from_path(&mut state, &repo, &fallback);
     assert_eq!(state.shares[idx].folder_id, "vita-shared");

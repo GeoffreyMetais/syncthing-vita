@@ -1,7 +1,3 @@
-//! Persistent session loop driven by the application's control handle: which cycles are
-//! reported, when local changes are published, how a peer's `Close` ends the session, and which
-//! revert requests a session takes.
-
 mod common;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,8 +17,6 @@ fn long_control() -> Arc<SyncControl> {
     control_with(Duration::from_secs(3600), Duration::from_secs(20))
 }
 
-/// Storage with the given folders, each with a local file. `linked` folders are shared with
-/// `peer` and registered as local shares.
 fn storage_with(name: &str, peer: &FakePeer, folders: &[&str], linked: &[&str]) -> FsSyncStorage {
     let mut storage = FsSyncStorage::new(common::fresh_temp_dir(name));
     for folder in folders {
@@ -59,7 +53,6 @@ fn test_idle_session_reports_only_its_initial_cycle() {
         conn.send_index("shared", Vec::new(), false);
         conn.wait_for(BepMessageType::Index, Duration::from_secs(5))
             .expect("Index of the shared folder");
-        // An index of a folder that is not shared with us is ignored: no cycle for it.
         let secret = conn.file("secret", "s.txt", b"not for us", 1);
         conn.send_index("secret", vec![secret], true);
         conn.serve_until_idle(Duration::from_millis(1500));
@@ -103,7 +96,6 @@ fn test_manual_rescan_reports_a_cycle_even_without_changes() {
     let mut events = Vec::new();
     let mut asked = false;
     run_session(&peer, &storage, &hello_under_test(1), Some(control), |e| {
-        // Once the initial cycle is reported, the application asks for a rescan.
         if !asked && matches!(e, SyncEvent::SyncCycleCompleted { .. }) {
             asked = true;
             requester.request_rescan();
@@ -128,13 +120,11 @@ fn test_local_change_is_published_by_the_next_periodic_rescan() {
         conn.wait_for(BepMessageType::ClusterConfig, Duration::from_secs(5))
             .expect("ClusterConfig reply");
         conn.send_index("shared", Vec::new(), false);
-        // Returns as soon as the change is published (or after the timeout).
         conn.wait_for(BepMessageType::IndexUpdate, Duration::from_secs(6));
     });
 
     let storage = storage_with("control_periodic_rescan", &peer, &["shared"], &["shared"]);
     let late = storage.resolve_safe_path("shared", "late.txt");
-    // Written well after the initial cycle: only the periodic rescan can publish it.
     let writer = {
         let late = late.clone();
         thread::spawn(move || {
@@ -167,7 +157,6 @@ fn test_close_from_the_peer_ends_the_persistent_session() {
         conn.send_index("shared", Vec::new(), false);
         conn.wait_for(BepMessageType::Index, Duration::from_secs(5))
             .expect("Index of the shared folder");
-        // Once the initial cycle is over, the peer closes the session and stays connected.
         thread::sleep(Duration::from_millis(1500));
         conn.send(
             BepMessageType::Close,
@@ -207,12 +196,9 @@ fn test_only_linked_running_receive_only_folders_take_a_revert() {
             .expect("ClusterConfig reply");
         conn.send_index("rw", Vec::new(), false);
         conn.send_index("ro_paused", Vec::new(), false);
-        // Stay connected past the drain window: the persistent loop handles the requests.
         thread::sleep(Duration::from_millis(3500));
     });
 
-    // `rw`: read & write, linked. `ro_paused`: receive-only, linked, paused. `ro_unlinked`:
-    // receive-only, not shared with the peer at all.
     let mut storage = storage_with(
         "control_revert_filter",
         &peer,
@@ -238,7 +224,6 @@ fn test_only_linked_running_receive_only_folders_take_a_revert() {
     .expect("session failed");
     peer.join();
 
-    // No session took the requests, and nothing was reverted.
     let pending = control.take_revert_requests(|_| true);
     assert_eq!(pending, vec!["rw", "ro_paused", "ro_unlinked"]);
     let touched = events.iter().any(|e| {
@@ -265,7 +250,6 @@ fn test_no_periodic_rescan_before_the_interval_elapses() {
         conn.send_index("shared", Vec::new(), false);
         conn.wait_for(BepMessageType::Index, Duration::from_secs(5))
             .expect("Index of the shared folder");
-        // A local change made during the session is not published before the rescan interval.
         let update = conn.wait_for(BepMessageType::IndexUpdate, Duration::from_millis(2500));
         flag.store(update.is_some(), Ordering::SeqCst);
     });

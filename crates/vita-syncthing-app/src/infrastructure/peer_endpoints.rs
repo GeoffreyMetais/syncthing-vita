@@ -1,6 +1,3 @@
-//! Peer endpoint resolution: configured addresses (IP or DNS hostname), LAN UDP discovery,
-//! and Syncthing Global Discovery v2 (`tcp://` + `relay://`).
-
 use std::cell::Cell;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,22 +19,16 @@ use crate::domain::defaults::{
 };
 use crate::domain::{KnownDevice, UiText};
 
-/// Granularity at which a sleeping worker notices a stop request.
 const STOP_CHECK_STEP: Duration = Duration::from_millis(200);
 
 pub type SharedDiscoveredAddrs = Arc<Mutex<Vec<(DeviceId, Vec<SocketAddr>)>>>;
 pub type SharedGlobalEndpoints = Arc<Mutex<Vec<(DeviceId, Vec<PeerEndpoint>)>>>;
 
-/// A device is looked up on Global Discovery only when that can help and is possible: it has a
-/// full `DeviceId` and no session is established with it. Looking up a connected peer would
-/// only tell the discovery server which devices this console talks to.
 pub fn needs_global_lookup(kd: &KnownDevice, connected: &[DeviceId]) -> bool {
     !kd.device_id.is_short_placeholder()
         && !connected.iter().any(|id| id.matches_peer(&kd.device_id))
 }
 
-/// Resolves a configured peer address (`ip:port` or `hostname:port`), returning empty for
-/// `"dynamic"` or unparseable/unresolvable strings.
 pub fn resolve_configured_addr(addr: &str) -> Vec<SocketAddr> {
     let trimmed = addr.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("dynamic") {
@@ -72,8 +63,6 @@ fn push_unique(out: &mut Vec<PeerEndpoint>, ep: PeerEndpoint) {
     }
 }
 
-/// Collects candidate endpoints for `kd`, ordered with local/LAN direct TCP endpoints first,
-/// followed by non-local/WAN direct endpoints, and relay endpoints last.
 pub fn collect_peer_targets(
     kd: &KnownDevice,
     discovered: &SharedDiscoveredAddrs,
@@ -134,8 +123,6 @@ pub fn collect_peer_targets(
     (resolved_id, local_direct)
 }
 
-/// Queries Global Discovery v2 for every configured peer that needs it (see
-/// [`needs_global_lookup`]) and updates the shared endpoint cache.
 pub fn refresh_global_endpoints(
     approved_devices: &[KnownDevice],
     global: &SharedGlobalEndpoints,
@@ -155,8 +142,6 @@ pub fn refresh_global_endpoints(
     );
 }
 
-/// Core implementation of [`refresh_global_endpoints`] with an injectable Global Discovery
-/// resolver for deterministic E2E testing.
 pub fn refresh_global_endpoints_with<F>(
     approved_devices: &[KnownDevice],
     global: &SharedGlobalEndpoints,
@@ -208,9 +193,6 @@ pub fn refresh_global_endpoints_with<F>(
     }
 }
 
-/// Sleeps up to `duration`, checking every `STOP_CHECK_STEP` whether to give up early: on a
-/// stop request (returns `false`) or when `wake` returns `true` (returns `true`).
-/// Returns `true` if the caller should carry on.
 pub fn sleep_unless_stopped(
     control: &SyncControl,
     duration: Duration,
@@ -242,15 +224,10 @@ pub fn format_endpoint_label(ep: &PeerEndpoint) -> String {
     }
 }
 
-/// Returns `true` when `ep` is a direct local/LAN socket address.
 pub fn is_local_endpoint(ep: &PeerEndpoint) -> bool {
     matches!(ep, PeerEndpoint::Direct(sock) if is_local_ip(sock.ip()))
 }
 
-/// Filters `targets` to endpoints that may be dialed right now.
-///
-/// While `initial_lan_done` is `false`, only local/LAN direct endpoints are dialable so that an
-/// incoming Global Discovery answer never jumps ahead of the initial LAN discovery pass.
 pub fn dialable_targets(targets: &[PeerEndpoint], initial_lan_done: bool) -> Vec<PeerEndpoint> {
     if initial_lan_done {
         targets.to_vec()
@@ -263,11 +240,6 @@ pub fn dialable_targets(targets: &[PeerEndpoint], initial_lan_done: bool) -> Vec
     }
 }
 
-/// Returns how long the Global Discovery loop should wait before its next refresh pass.
-///
-/// Uses [`GLOBAL_DISCOVERY_RETRY`] whenever any unconnected peer that needs Global Discovery
-/// either recorded a lookup error or has no cached endpoints yet; otherwise waits
-/// [`GLOBAL_DISCOVERY_INTERVAL`].
 pub fn next_global_lookup_delay(
     dial_peers: &[KnownDevice],
     connected: &[DeviceId],
@@ -297,8 +269,6 @@ pub fn next_global_lookup_delay(
     }
 }
 
-/// Runs periodic Global Discovery v2 lookups for `dial_peers` in the background until
-/// `control.is_stop_requested()`, starting with an immediate lookup pass.
 pub fn run_global_discovery_loop(
     dial_peers: Vec<KnownDevice>,
     global: SharedGlobalEndpoints,
@@ -311,7 +281,6 @@ pub fn run_global_discovery_loop(
     });
 }
 
-/// Testable core of [`run_global_discovery_loop`] with an injectable Global Discovery lookup.
 pub fn run_global_discovery_loop_with<F>(
     dial_peers: Vec<KnownDevice>,
     global: SharedGlobalEndpoints,
@@ -344,7 +313,6 @@ pub fn run_global_discovery_loop_with<F>(
     }
 }
 
-/// What the peer session threads of one sync worker share.
 #[derive(Clone)]
 pub struct PeerSessionShared {
     pub identity: DeviceIdentity,
@@ -358,9 +326,6 @@ pub struct PeerSessionShared {
     pub tx: Sender<WorkerMsg>,
 }
 
-/// Keeps a session with `kd` running until a stop is requested: tries its known endpoints in
-/// turn (local/LAN direct ones first, then WAN direct, then relays) and retries after each
-/// failure or session end.
 pub fn run_peer_session_loop(kd: KnownDevice, shared: PeerSessionShared) {
     let PeerSessionShared {
         identity,

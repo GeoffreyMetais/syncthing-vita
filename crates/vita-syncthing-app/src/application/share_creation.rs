@@ -1,6 +1,3 @@
-//! Share creation workflow (`ShareCreation`): a new share is only kept once at least one remote
-//! device is linked to it in the `ManageDevices` modal that follows creation.
-
 use crate::application::ShareService;
 use crate::domain::{ActiveTab, AppState, ModalDialog, UiText, NEW_SHARE_TEMPLATES};
 use crate::infrastructure::ConfigRepository;
@@ -8,8 +5,6 @@ use crate::infrastructure::ConfigRepository;
 pub struct ShareCreation;
 
 impl ShareCreation {
-    /// Creates `folder_id` and opens the `ManageDevices` modal to link devices to it.
-    /// A brand-new share stays pending until `finish` sees a linked device.
     pub fn begin(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -32,8 +27,6 @@ impl ShareCreation {
         share_idx
     }
 
-    /// Starts creating a share from a browsed `ux0:` folder path, deriving a clean `folder_id`
-    /// and `label` from the folder name, and switches to the `Overview` tab (share list).
     pub fn begin_from_path(state: &mut AppState, repo: &ConfigRepository, raw_path: &str) -> usize {
         let chosen_path = raw_path.trim_end_matches('/').to_owned();
         let raw_name = chosen_path
@@ -56,16 +49,12 @@ impl ShareCreation {
         Self::begin(state, repo, &folder_id, &label, &chosen_path)
     }
 
-    /// Starts creating the share of a default preset (`NEW_SHARE_TEMPLATES[idx]`) picked in the
-    /// `Files` browser, and switches to the `Overview` tab (share list).
     pub fn begin_from_template(state: &mut AppState, repo: &ConfigRepository, idx: usize) -> usize {
         let (folder_id, label, path) = NEW_SHARE_TEMPLATES[idx];
         state.active_tab = ActiveTab::Dashboard;
         Self::begin(state, repo, folder_id, label, path)
     }
 
-    /// Ends a pending creation when the `ManageDevices` modal closes: the share is kept if a
-    /// device is linked, discarded otherwise. Returns `false` if the share was discarded.
     pub fn finish(state: &mut AppState, repo: &ConfigRepository) -> bool {
         let Some(folder_id) = state.pending_share_creation.take() else {
             return true;

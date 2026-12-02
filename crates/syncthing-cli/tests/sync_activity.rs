@@ -1,6 +1,3 @@
-//! `run --exit-when-synced`: a sync is complete once every required device finished a cycle
-//! and no transfer happened for the quiet period.
-
 use std::time::Duration;
 
 use syncthing_cli::daemon::activity::SyncActivity;

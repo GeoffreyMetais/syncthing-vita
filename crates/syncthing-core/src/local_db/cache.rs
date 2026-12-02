@@ -1,6 +1,3 @@
-//! Process-wide cache of folder databases shared by all concurrent peer sessions,
-//! with load-on-first-use and crash-safe (`tmp` + backup + rename) persistence.
-
 use std::collections::HashMap;
 use std::fs;
 use std::io;
@@ -12,10 +9,8 @@ use super::FolderDb;
 use crate::device_id::DeviceId;
 use crate::storage::atomic::{recover_replaced_file, replace_file, write_file_synced};
 
-/// Longest time changes recorded with [`with_folder_db_deferred`] stay unsaved.
 const DEFERRED_SAVE_INTERVAL: Duration = Duration::from_secs(5);
 
-/// A cached database and when it was last written to disk.
 struct CachedDb {
     db: FolderDb,
     saved_at: Instant,
@@ -26,18 +21,12 @@ fn db_cache() -> &'static Mutex<HashMap<PathBuf, CachedDb>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// When a changed database is written back to disk.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SavePolicy {
-    /// Right after the change.
     Now,
-    /// At most every [`DEFERRED_SAVE_INTERVAL`]; the next `Now` access or
-    /// [`flush_folder_db`] saves what is pending.
     Deferred,
 }
 
-/// Runs `f` on the folder database stored at `db_path` while holding the process-wide lock,
-/// loading it on first use and persisting it afterwards if it changed.
 pub fn with_folder_db<R>(
     db_path: &Path,
     folder_id: &str,
@@ -47,9 +36,6 @@ pub fn with_folder_db<R>(
     access_folder_db(db_path, folder_id, own_id, SavePolicy::Now, f)
 }
 
-/// Same as [`with_folder_db`] for small changes repeated many times in a row (one record per
-/// downloaded file): the database is serialized in full on every save, so it is only written
-/// every [`DEFERRED_SAVE_INTERVAL`]. Call [`flush_folder_db`] at the end of the batch.
 pub fn with_folder_db_deferred<R>(
     db_path: &Path,
     folder_id: &str,
@@ -59,7 +45,6 @@ pub fn with_folder_db_deferred<R>(
     access_folder_db(db_path, folder_id, own_id, SavePolicy::Deferred, f)
 }
 
-/// Writes the cached database of `db_path` to disk if it has unsaved changes.
 pub fn flush_folder_db(db_path: &Path) {
     let mut cache = db_cache().lock().unwrap_or_else(|p| p.into_inner());
     if let Some(cached) = cache.get_mut(db_path) {

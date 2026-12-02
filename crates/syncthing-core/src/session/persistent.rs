@@ -1,6 +1,3 @@
-//! Persistent BEP/1.0 session loop: keeps the `1+2` connections open, answers `Ping` /
-//! `Request` on all streams, applies remote `IndexUpdate`s and rescans local folders.
-
 use std::net::SocketAddr;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -24,7 +21,6 @@ const PRIMARY_POLL: Duration = Duration::from_millis(150);
 const SECONDARY_RETRY_INTERVAL: Duration = Duration::from_secs(15);
 const SECONDARY_RETRY_TIMEOUT: Duration = Duration::from_millis(1500);
 
-/// Connections and peer information owned by the persistent loop.
 pub struct PersistentLinks {
     pub peer_addr: SocketAddr,
     pub secondaries: Vec<SecondaryBepConn>,
@@ -38,8 +34,6 @@ impl PersistentLinks {
     }
 }
 
-/// Runs the persistent loop until `control` requests a stop or the primary connection ends,
-/// then closes every connection cleanly and emits `SessionEnded`.
 pub fn run_persistent_session(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -69,7 +63,6 @@ pub fn run_persistent_session(
     });
 }
 
-/// Returns `Ok(())` on a local stop request, or `Err(reason)` when the session ended otherwise.
 fn session_loop(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -82,20 +75,16 @@ fn session_loop(
     let mut seen_rescan_epoch = control.rescan_epoch();
 
     while !control.is_stop_requested() {
-        // A. Primary connection
         if poll_primary(stream, ctx, folders, links, control)? {
             return Ok(());
         }
 
-        // B. Attach any newly arrived inbound secondary connections (`ClusterConfig { secondary: true }`)
         if attach_inbound_secondaries(links.inbound_sec_rx.as_ref(), &mut links.secondaries) {
             ctx.emit_cycle_completed(links.active_connections());
         }
 
-        // C. Secondary data connections (`+2`)
         poll_all_secondaries(&mut links.secondaries, ctx);
 
-        // D. Re-open a secondary connection that dropped transiently (outbound side)
         if links.secondaries.len() < links.desired_secondary
             && last_secondary_retry.elapsed() >= SECONDARY_RETRY_INTERVAL
         {
@@ -107,15 +96,12 @@ fn session_loop(
             }
         }
 
-        // D. Periodic `Ping` keepalives on all connections
         if ctx.keepalive_due() {
             write_bep_message(stream, BepMessageType::Ping, &[])
                 .map_err(|e| format!("keepalive ping failed: {e}"))?;
             ping_all_secondaries(&mut links.secondaries);
         }
 
-        // E. Periodic or manual (UI-requested) local folder rescan, after another attempt at
-        //    the files that could not be downloaded
         let cur_epoch = control.rescan_epoch();
         let manual_rescan = cur_epoch != seen_rescan_epoch || control.take_rescan_request();
         seen_rescan_epoch = cur_epoch;
@@ -133,7 +119,6 @@ fn session_loop(
             }
         }
 
-        // F. Revert of a receive-only folder's local changes (UI-requested)
         match handle_revert_requests(stream, ctx, folders, control)
             .map_err(|e| format!("revert of local changes failed: {e}"))?
         {
@@ -142,7 +127,6 @@ fn session_loop(
             RevertOutcome::ClosedByPeer(reason) => return Err(format!("closed by peer: {reason}")),
         }
 
-        // G. Override of a send-only folder's remote changes (UI-requested)
         if handle_override_requests(stream, ctx, folders, control)
             .map_err(|e| format!("override of remote changes failed: {e}"))?
         {
@@ -152,7 +136,6 @@ fn session_loop(
     Ok(())
 }
 
-/// Drains the primary connection. Returns `Ok(true)` if a local stop was requested meanwhile.
 fn poll_primary(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,

@@ -1,5 +1,3 @@
-//! Syncthing Local Discovery v4 UDP broadcast / listen cycle.
-
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
@@ -7,7 +5,6 @@ use std::time::{Duration, Instant};
 use super::announce::{Announce, DISCOVERY_PORT};
 use super::local_ip::detect_local_ipv4;
 
-/// Result of a Syncthing Local Discovery v4 broadcast and listen cycle.
 #[derive(Debug)]
 pub struct DiscoveryCycleResult {
     pub local_port: u16,
@@ -15,9 +12,6 @@ pub struct DiscoveryCycleResult {
     pub discovered_peers: Vec<(SocketAddr, Announce)>,
 }
 
-/// Executes a full Syncthing Local Discovery v4 announcement and listening cycle
-/// (global + directed `/24` subnet broadcast). When UDP `21027` is blocked or unanswered,
-/// callers fall back to [`super::lan_scan::scan_lan_bep_peers`].
 pub fn run_discovery_cycle(
     own_announce: &Announce,
     target_addr: &str,
@@ -37,7 +31,6 @@ pub fn run_discovery_cycle(
 
     let bytes_sent = socket.send_to(&packet, target).unwrap_or(0);
 
-    // Also send to the directed `/24` subnet broadcast address (e.g. `192.168.1.255:21027`)
     if let Some(local_ip) = detect_local_ipv4() {
         let oct = local_ip.octets();
         let subnet_bcast = SocketAddr::new(

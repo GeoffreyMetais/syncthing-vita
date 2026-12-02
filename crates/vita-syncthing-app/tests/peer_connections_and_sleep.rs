@@ -1,6 +1,3 @@
-//! Direct checks of session claim tracking (`SessionClaims`) and how a worker sleeps while
-//! honouring stop requests and wake-ups (`sleep_unless_stopped`).
-
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -64,7 +61,6 @@ fn test_sleep_runs_its_full_duration_then_reports_to_carry_on() {
         || false
     ));
     let slept = start.elapsed();
-    // Steps of at most 200 ms: 200 + 100 ms, never a longer or shorter total.
     assert!(slept >= Duration::from_millis(290), "slept {slept:?}");
     assert!(slept < Duration::from_millis(360), "slept {slept:?}");
 }

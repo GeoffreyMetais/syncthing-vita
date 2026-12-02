@@ -1,26 +1,19 @@
-//! Minimal HTTP/1.1 client over an HTTPS stream (`Connection: close`), for the Global
-//! Discovery and relay pool servers.
-
 use std::io::{self, Read, Write};
 use std::time::Duration;
 
 use crate::cert::DeviceIdentity;
 use crate::tls::https::{open_https_stream, HttpsClient, HttpsServer};
 
-/// Responses larger than this are truncated (discovery and relay pool answers are small).
 const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 
-/// A decoded HTTP response.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpResponse {
     pub status: u16,
-    /// Header lines (`Name: value`), in order.
     pub headers: Vec<(String, String)>,
     pub body: String,
 }
 
 impl HttpResponse {
-    /// Value of the first header named `name` (case-insensitive).
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -29,8 +22,6 @@ impl HttpResponse {
     }
 }
 
-/// Sends `method path_and_query` with an optional JSON `body` to `server` and reads the whole
-/// response through `client`. `client_identity` presents our certificate (Global Discovery announcements).
 pub fn https_request(
     server: &HttpsServer,
     client: &HttpsClient,
@@ -69,8 +60,6 @@ pub fn https_request(
                     break;
                 }
             }
-            // A server may close without `close_notify` after `Connection: close`, and an
-            // idle one ends with a timeout: what was received is the response.
             Err(_) if !raw.is_empty() => break,
             Err(e) => return Err(e),
         }
@@ -79,7 +68,6 @@ pub fn https_request(
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Invalid HTTP response"))
 }
 
-/// Parses an HTTP/1.1 response, decoding a `Transfer-Encoding: chunked` body.
 pub fn parse_http_response(raw: &str) -> Option<HttpResponse> {
     let (head, body) = raw.split_once("\r\n\r\n").unwrap_or((raw, ""));
     let mut lines = head.lines();
@@ -114,8 +102,6 @@ fn decode_chunked(body: &str) -> String {
         if size == 0 {
             break;
         }
-        // `size` comes from the server: a truncated chunk, or one that does not end on a
-        // character boundary, ends the body instead of panicking.
         let Some(chunk) = after_size.get(..size) else {
             decoded.push_str(after_size);
             break;
@@ -126,8 +112,6 @@ fn decode_chunked(body: &str) -> String {
     decoded
 }
 
-/// Extracts the string elements of the JSON array `"key": [...]` (no general JSON parser: the
-/// discovery answers are flat lists of URIs).
 pub fn json_string_array(json: &str, key: &str) -> Vec<String> {
     let quoted = format!("\"{key}\"");
     let Some(key_pos) = json.find(&quoted) else {
@@ -154,7 +138,6 @@ pub fn json_string_array(json: &str, key: &str) -> Vec<String> {
     out
 }
 
-/// Every string value of the key `key` anywhere in `json` (e.g. each relay's `"url"`).
 pub fn json_string_values(json: &str, key: &str) -> Vec<String> {
     let quoted = format!("\"{key}\"");
     let mut out = Vec::new();
@@ -175,7 +158,6 @@ pub fn json_string_values(json: &str, key: &str) -> Vec<String> {
     out
 }
 
-/// Reads a JSON string after its opening quote (simple escapes only).
 fn read_json_string(chars: &mut std::str::Chars<'_>) -> String {
     let mut value = String::new();
     while let Some(c) = chars.next() {

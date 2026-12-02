@@ -1,5 +1,3 @@
-//! Persistent configuration (`config.toml`): devices, folders and general options.
-
 mod devices;
 mod error;
 mod folders;

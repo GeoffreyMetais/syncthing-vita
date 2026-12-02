@@ -1,11 +1,7 @@
-//! Input for the offer modals (`FolderOffer` / `DeviceOffer`): `Cross` accepts, `Square`
-//! declines for good, `Circle` postpones the offer until the app restarts.
-
 use crate::application::{DeviceOfferService, FolderOfferService, UserCommand};
 use crate::domain::AppState;
 use crate::infrastructure::{ConfigRepository, InputFrame, BTN_CIRCLE, BTN_CROSS, BTN_SQUARE};
 
-/// Which kind of offer the open modal shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OfferKind {
     Folder,
@@ -18,7 +14,6 @@ enum Choice {
     Later,
 }
 
-/// Handles input in an offer modal for the offer at `offer_idx` of its list.
 pub(crate) fn handle(
     state: &mut AppState,
     repo: &ConfigRepository,

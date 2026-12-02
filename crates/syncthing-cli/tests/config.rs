@@ -1,5 +1,3 @@
-//! Configuration model: defaults, persistence, device / folder / option edits.
-
 mod common;
 
 use std::path::PathBuf;

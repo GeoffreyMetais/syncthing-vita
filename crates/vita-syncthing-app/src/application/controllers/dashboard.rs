@@ -1,8 +1,3 @@
-//! `Overview` page controller: D-pad focus over the device card buttons (the page header) and
-//! the share rows below it. The elements are declared by `ui/screens/dashboard.rs` and
-//! `ui/screens/shares.rs`; their actions are executed by `InputController` (global ones) and
-//! `SharesController` (share ones).
-
 use crate::application::DpadNavigation;
 use crate::domain::{action_count, ActiveTab, AppState, UiAction, DASHBOARD_HEADER_ACTIONS};
 use crate::infrastructure::{BTN_DOWN, BTN_UP};
@@ -10,8 +5,6 @@ use crate::infrastructure::{BTN_DOWN, BTN_UP};
 pub struct DashboardController;
 
 impl DashboardController {
-    /// Moves the D-pad focus: the `[QR / ID, New Share]` header row, then one row per share
-    /// with its `[Devices, Delete]` buttons.
     pub fn move_focus(state: &mut AppState, buttons: u32) -> Option<UiAction> {
         let count = state.shares.len();
         if count == 0 {

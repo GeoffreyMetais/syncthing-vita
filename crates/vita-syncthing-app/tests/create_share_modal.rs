@@ -1,6 +1,3 @@
-//! `CreateShare` modal input (`modal_input/create_share.rs`): template cursor and touch, the
-//! `Browse` entry that opens the `Files` tab, and the share created from a preset.
-
 mod common;
 
 use common::{press, rect_of, tap_rect, temp_test_dir};

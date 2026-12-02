@@ -1,6 +1,3 @@
-//! `AddDeviceById` modal (`modal_input/add_device.rs`): Short ID entry with the system keyboard,
-//! placeholder upgrade on discovery, hidden-by-default virtual keypad.
-
 mod common;
 
 use common::{press, temp_test_dir};
@@ -28,7 +25,6 @@ fn test_add_device_by_short_id_and_system_keyboard_flow() {
         selected_dev_idx: 0,
     };
 
-    // 1. Pressing SQUARE in ManageDevices opens AddDeviceById and requests PS Vita System Keyboard
     let cmd = press(&mut state, &repo, BTN_SQUARE);
     assert_eq!(cmd, UserCommand::OpenSystemKeyboard);
     assert_eq!(
@@ -39,7 +35,6 @@ fn test_add_device_by_short_id_and_system_keyboard_flow() {
         }
     );
 
-    // 2. Simulate entering a 7-char Short ID via PS Vita System Keyboard (`SceIme`) and pressing Enter
     let peer_seed = *b"REMOTE_PC_SYNCTHING_SEED_0000001";
     let full_peer_id = syncthing_core::DeviceIdentity::from_seed(&peer_seed)
         .unwrap()
@@ -66,7 +61,6 @@ fn test_add_device_by_short_id_and_system_keyboard_flow() {
         vec![state.devices[0].device_id]
     );
 
-    // 3. When the peer is subsequently discovered on LAN, its Short ID placeholder automatically upgrades to the full 32-byte DeviceId
     DeviceRegistry::upsert_device(
         &mut state,
         &repo,
@@ -89,14 +83,12 @@ fn test_add_device_virtual_keyboard_is_hidden_until_requested() {
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
     state.active_tab = ActiveTab::Settings;
 
-    // Triangle on Settings opens the modal (with the system keyboard) and no virtual keypad
     assert_eq!(
         press(&mut state, &repo, BTN_TRIANGLE),
         UserCommand::OpenSystemKeyboard
     );
     assert!(!state.fallback_keypad_visible);
 
-    // While hidden, D-pad / Cross do not type on the keypad
     press(&mut state, &repo, BTN_RIGHT);
     press(&mut state, &repo, BTN_CROSS);
     assert!(state.device_id_input.is_empty());
@@ -108,14 +100,12 @@ fn test_add_device_virtual_keyboard_is_hidden_until_requested() {
         }
     );
 
-    // Triangle (Virtual Keyboard) shows the keypad, which then types keys
     assert_eq!(press(&mut state, &repo, BTN_TRIANGLE), UserCommand::None);
     assert!(state.fallback_keypad_visible);
     press(&mut state, &repo, BTN_RIGHT);
     press(&mut state, &repo, BTN_CROSS);
     assert_eq!(state.device_id_input, "B");
 
-    // Triangle again hides it; reopening the modal starts hidden
     press(&mut state, &repo, BTN_TRIANGLE);
     assert!(!state.fallback_keypad_visible);
     press(&mut state, &repo, BTN_TRIANGLE);

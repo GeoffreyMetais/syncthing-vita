@@ -1,6 +1,3 @@
-//! Global Discovery announcements of the daemon: when it announces, what it announces, and how
-//! often.
-
 mod common;
 
 use std::io::Write;
@@ -15,10 +12,8 @@ use common::servers::{
 };
 use common::{free_port, temp_home, valid_device_id, Cli, Daemon};
 
-/// Requests received by a test server.
 type RequestLog = Arc<Mutex<Vec<HttpRequest>>>;
 
-/// Announce server presenting seed `0x81`, answering `Reannounce-After: 3600`.
 fn announce_server() -> (String, RequestLog) {
     let identity = DeviceIdentity::from_seed(&[0x81; 32]).expect("server identity");
     let (port, log) = spawn_https_service(&identity, true, |_| {
@@ -28,7 +23,6 @@ fn announce_server() -> (String, RequestLog) {
     (url, log)
 }
 
-/// Starts a daemon of `home` announcing to `announce`, with no relays and no local discovery.
 fn spawn_announcing_daemon(home: &std::path::Path, extra: &[&str]) -> Daemon {
     let mut args = vec!["--no-local-discovery", "--no-relays"];
     args.extend_from_slice(extra);
@@ -66,7 +60,6 @@ fn daemon_announces_its_listening_address_once_per_reannounce_interval() {
     while request_count(&log) == 0 && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(100));
     }
-    // The announcer polls every second: the server's `Reannounce-After` keeps it quiet.
     std::thread::sleep(Duration::from_secs(3));
     let requests = log.lock().unwrap_or_else(|p| p.into_inner());
     assert_eq!(requests.len(), 1, "one announcement per interval");
@@ -88,8 +81,6 @@ fn daemon_announces_its_listening_address_once_per_reannounce_interval() {
     );
 }
 
-/// A relay that answers the join only after a while: the daemon announces its listening
-/// address first, then the relay address once it is joined.
 #[test]
 fn daemon_announces_again_when_its_relay_address_changes() {
     isolate_proxy_env();
@@ -97,7 +88,6 @@ fn daemon_announces_again_when_its_relay_address_changes() {
     let (announce, log) = announce_server();
     let relay_identity = DeviceIdentity::from_seed(&[0x82; 32]).expect("relay identity");
     let relay_port = spawn_tls_service(&relay_identity, RELAY_ALPN, true, |mut stream| {
-        // Answers the join late: the daemon's first announcement goes out before it.
         std::thread::sleep(Duration::from_millis(1500));
         if read_frame(&mut stream).is_ok() {
             let _ = stream.write_all(&response_frame(0, "success"));

@@ -1,8 +1,3 @@
-//! Share management use cases (`ShareService`): creation, target folder, pause, deletion and
-//! device linking, plus the protocol log entry point. Devices are managed by `DeviceRegistry`,
-//! the `Files` browser by `FolderBrowser`.
-//! Extracted from the display layer so business rules and persistence can be tested independently of the UI.
-
 use syncthing_core::DeviceId;
 
 use crate::application::FolderOfferService;
@@ -12,14 +7,11 @@ use crate::infrastructure::ConfigRepository;
 pub struct ShareService;
 
 impl ShareService {
-    /// Logs a message to both the persistent log file (`syncthing.log`) and the in-memory UI ring buffer.
     pub fn log_event(state: &mut AppState, repo: &ConfigRepository, msg: &str) {
         repo.write_log(msg);
         state.push_log(msg);
     }
 
-    /// Creates a new share on PS Vita (or updates if `folder_id` already exists).
-    /// Devices are linked explicitly in the `ManageDevices` modal that opens immediately after creation.
     pub fn create_share(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -59,8 +51,6 @@ impl ShareService {
         idx
     }
 
-    /// Sets the target path of the selected share, a folder offer just accepted (its folder is
-    /// chosen once, in the `Files` browser), and returns to the `Overview` tab.
     pub fn update_selected_share_target(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -88,9 +78,6 @@ impl ShareService {
         }
     }
 
-    /// Removes `shares[share_idx]` from the configuration (files on disk are kept) and registers
-    /// the folder as declined for its linked devices, so their next `ClusterConfig` does not offer
-    /// it again (undone with `Settings` · `Clear Declined`). Returns the label of the removed share.
     pub fn delete_share(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -109,7 +96,6 @@ impl ShareService {
         Some(removed.label)
     }
 
-    /// Removes `shares[share_idx]` from state and `shares.cfg` without logging.
     pub(crate) fn remove_share(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -130,7 +116,6 @@ impl ShareService {
         Some(removed)
     }
 
-    /// Toggles `enabled` (Active / Paused) on the currently selected share.
     pub fn toggle_selected_share(state: &mut AppState, repo: &ConfigRepository) {
         let mut toggle_info = None;
         if let Some(share) = state.shares.get_mut(state.selected_share_idx) {
@@ -158,7 +143,6 @@ impl ShareService {
         }
     }
 
-    /// Toggles whether `device_id` is linked to `shares[share_idx]`.
     pub fn toggle_device_for_share(
         state: &mut AppState,
         repo: &ConfigRepository,

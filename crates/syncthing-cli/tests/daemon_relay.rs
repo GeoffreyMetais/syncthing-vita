@@ -1,7 +1,3 @@
-//! Relay mode of the daemon: joining a static relay, losing it, and the sessions a relay
-//! invites the daemon to, including the refusal of an invitation whose TLS identity is not
-//! the device that was invited.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -19,19 +15,14 @@ use common::servers::{
 };
 use common::{temp_home, Cli, Daemon};
 
-/// Seed of the device the tests invite (the configured peer).
 const LAPTOP_SEED: u8 = 0x51;
-/// Seed of the relay.
 const RELAY_SEED: u8 = 0x52;
-/// How long a relayed TLS handshake may take.
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 fn identity(seed: u8) -> DeviceIdentity {
     DeviceIdentity::from_seed(&[seed; 32]).expect("valid seed")
 }
 
-/// A home whose only device is `laptop` (no address: it is found through the relay), and
-/// whose only relay is the relay on `relay_port`.
 fn configure_relay_home(home: &Path, relay_port: u16) {
     let relay = identity(RELAY_SEED);
     let mut config = Config::default();
@@ -47,7 +38,6 @@ fn configure_relay_home(home: &Path, relay_port: u16) {
     save_config(home, &config).expect("save configuration");
 }
 
-/// Starts the daemon of `home` with no listener and no discovery besides its relays.
 fn spawn_relay_daemon(cli: &Cli) -> Daemon {
     cli.spawn_daemon(&[
         "--listen",
@@ -76,7 +66,6 @@ fn daemon_joins_its_static_relay_and_stays_joined() {
 fn daemon_reports_when_its_relay_connection_is_lost() {
     isolate_proxy_env();
     let home = temp_home("relay-lost");
-    // The relay drops the connection right after the join.
     let relay_port = spawn_relay(&identity(RELAY_SEED), |_| {});
     configure_relay_home(&home, relay_port);
     let cli = Cli::new(&home);
@@ -88,8 +77,6 @@ fn daemon_reports_when_its_relay_connection_is_lost() {
     );
 }
 
-/// Runs a daemon whose relay invites `laptop` to a session on a plain TCP port, which answers
-/// the join and then runs `session` on the connection. Returns the daemon's log.
 fn run_invitation<S>(name: &str, server_socket: bool, session: S) -> Daemon
 where
     S: Fn(TcpStream) + Send + Sync + 'static,
@@ -123,7 +110,6 @@ where
 #[test]
 fn daemon_joins_the_session_a_configured_device_invites_it_to() {
     isolate_proxy_env();
-    // The invited session fails at its TLS handshake: the failure is logged with the device.
     let daemon = run_invitation("relay-invite", false, |_tcp| {});
     daemon.wait_for_log_line(
         "Relayed session with laptop failed",
@@ -131,8 +117,6 @@ fn daemon_joins_the_session_a_configured_device_invites_it_to() {
     );
 }
 
-/// The TLS identity presented on the relayed connection: the daemon accepts it as the server
-/// of the session, then runs the session only when the identity is the invited device's.
 #[test]
 fn relayed_connection_from_another_device_than_the_invited_one_is_dropped() {
     isolate_proxy_env();
@@ -158,7 +142,6 @@ fn relayed_connection_from_the_invited_device_runs_a_session() {
     let daemon = run_invitation("relay-honest", true, move |tcp| {
         present_identity(&laptop, tcp)
     });
-    // The session runs with the invited device (it ends without its acceptance here).
     daemon.wait_for_log_line("laptop (relayed)", Duration::from_secs(20));
     assert!(
         !daemon.stdout().contains("came from another device"),
@@ -167,8 +150,6 @@ fn relayed_connection_from_the_invited_device_runs_a_session() {
     );
 }
 
-/// Plays the device `who` on the relayed connection: a TLS client presenting its identity,
-/// which waits for the daemon's first message (or its closing) and then ends.
 fn present_identity(who: &DeviceIdentity, tcp: TcpStream) {
     let Ok((mut stream, _)) = wrap_bep_tls_stream(who, tcp, None, TIMEOUT) else {
         return;

@@ -1,6 +1,3 @@
-//! Shared daemon state: the stop-aware sleep, the "report once" memory and the per-device
-//! table (session claims, LAN and Global Discovery addresses, relay URIs).
-
 mod common;
 
 use std::net::SocketAddr;
@@ -83,7 +80,6 @@ fn first_report_is_true_once_per_subject_and_detail() {
     let ctx = context("first-report");
     assert!(ctx.first_report("lookup:x", "timeout"));
     assert!(!ctx.first_report("lookup:x", "timeout"));
-    // Another detail about the same subject is a new report.
     assert!(ctx.first_report("lookup:x", "refused"));
     assert!(ctx.first_report("other", "timeout"));
 }
@@ -121,7 +117,6 @@ fn lan_addresses_are_kept_per_device() {
     assert_eq!(table.lan_addrs(&b), vec![addr("192.168.1.11:22000")]);
     assert!(table.lan_addrs(&c).is_empty());
 
-    // A new announcement replaces the previous addresses of the same device only.
     table.set_lan_addrs(a, vec![addr("10.0.0.2:22000"), addr("10.0.0.3:22000")]);
     assert_eq!(
         table.lan_addrs(&a),

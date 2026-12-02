@@ -1,5 +1,3 @@
-//! Local disk scans into the folder database and generation of the Vita's own `Index`.
-
 use std::collections::HashSet;
 use std::fs;
 use std::io;
@@ -18,8 +16,6 @@ use crate::storage::FsSyncStorage;
 use crate::version_vector::{short_device_id, version_bump, version_ge, version_merge};
 
 impl FsSyncStorage {
-    /// Updates the database from the files on disk: new or modified entries get a new local
-    /// version, entries gone from disk become tombstones.
     pub(super) fn scan_into_db(
         &self,
         folder_id: &str,
@@ -35,15 +31,12 @@ impl FsSyncStorage {
         let mut listing = DiskListing::default();
         collect_files_recursive_with_symlinks(&root, "", sync_symlinks, &mut listing)?;
         if recover_interrupted_commits(&listing.download_backups) {
-            // A file was restored from its backup: list again so it is seen.
             listing = DiskListing::default();
             collect_files_recursive_with_symlinks(&root, "", sync_symlinks, &mut listing)?;
         }
         listing.entries.sort_by(|a, b| a.rel.cmp(&b.rel));
 
         let mut seen = HashSet::new();
-        // Entries that exist but cannot be inspected: they (and anything below them) are left
-        // untouched in the database instead of being recorded as deleted.
         let mut unreadable: Vec<String> = Vec::new();
         for entry in listing.entries {
             on_progress();
@@ -116,8 +109,6 @@ impl FsSyncStorage {
             };
             seen.insert(name.clone());
 
-            // Most entries are unchanged: decide that on a borrowed entry, and only copy the
-            // previous one (with its block list) when it has to be replaced.
             let unchanged = db.entries.get(&name).is_some_and(|e| {
                 !e.deleted
                     && e.symlink_target.is_none()
@@ -163,7 +154,6 @@ impl FsSyncStorage {
                     && e.blocks.iter().zip(&blocks).all(|(a, b)| a.hash == b.hash)
                     && (ignore_permissions || e.permissions == permissions);
                 if same_content {
-                    // Only the timestamp moved (e.g. copied back unchanged): not a new version.
                     db.touch_disk_mtime(&name, mtime);
                     continue;
                 }
@@ -186,8 +176,6 @@ impl FsSyncStorage {
             });
         }
 
-        // Missing-folder guard: an empty root while the database knows live entries means the
-        // folder is unavailable (unmounted card, wrong path), not that the user deleted everything.
         let live_known = db.entries.values().any(|e| !e.deleted);
         if seen.is_empty() && live_known {
             return Ok(());
@@ -213,8 +201,6 @@ impl FsSyncStorage {
         Ok(())
     }
 
-    /// Adopts remote versions for entries whose content is already identical locally, so every
-    /// peer sees one single version per content instead of concurrent ones.
     fn merge_equal_remote_versions(db: &mut FolderDb, remote: &[BepFileInfo]) {
         for rf in remote {
             if rf.invalid || rf.versions.is_empty() {
@@ -251,8 +237,6 @@ impl FsSyncStorage {
         )
     }
 
-    /// Returns the persisted `(index_id, max_sequence)` state of `folder_id` directly from
-    /// its folder database without scanning or hashing files on disk.
     pub fn folder_index_state(&self, folder_id: &str, own_id: DeviceId) -> FolderIndexState {
         let folder_type = self.folder_type(folder_id);
         if self.is_folder_paused(folder_id) {
@@ -273,8 +257,6 @@ impl FsSyncStorage {
         })
     }
 
-    /// Scans the local folder and returns the Vita's `Index` for it (files, directories and
-    /// deletions with persistent version vectors and sequence numbers).
     pub fn build_local_index(
         &self,
         folder_id: &str,
@@ -284,8 +266,6 @@ impl FsSyncStorage {
         self.build_local_index_with_progress(folder_id, own_id, remote_files, &mut || {})
     }
 
-    /// Same as [`Self::build_local_index`]; `on_progress` is called regularly during the scan
-    /// (per entry and per hashed block) so a session can keep its connection alive.
     pub fn build_local_index_with_progress(
         &self,
         folder_id: &str,
@@ -301,8 +281,6 @@ impl FsSyncStorage {
         })
     }
 
-    /// Returns the Vita's `Index` from the database as it is, without scanning the disk
-    /// (for use right after an operation that already scanned the folder).
     pub fn local_index_snapshot(
         &self,
         folder_id: &str,
@@ -316,7 +294,6 @@ impl FsSyncStorage {
     }
 }
 
-/// Returns `true` if `name` is one of `parents` or lies below one of them.
 fn is_under_any(name: &str, parents: &[String]) -> bool {
     parents.iter().any(|p| {
         name == p

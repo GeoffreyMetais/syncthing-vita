@@ -1,5 +1,3 @@
-//! `discover`: lists the devices announcing themselves on the LAN.
-
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -14,7 +12,6 @@ use crate::identity::load_or_create_identity;
 pub fn run(home: &Path, args: DiscoverArgs) -> io::Result<()> {
     let config = load_config(home)?;
     let identity = load_or_create_identity(home)?;
-    // We do not listen while discovering: announce no address.
     let mut beacon = LanBeacon::bind(our_announce(identity.device_id, None))?;
     println!("Listening for LAN announcements for {} s...", args.seconds);
     let deadline = Instant::now() + Duration::from_secs(args.seconds);

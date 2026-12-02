@@ -1,6 +1,3 @@
-//! Folder registry of `FsSyncStorage`: advertised local folders, pause state, and the devices
-//! each folder is shared with (the authorization gate of every session).
-
 use std::path::PathBuf;
 
 use syncthing_core::{BepFolder, DeviceId, FsSyncStorage};
@@ -28,7 +25,6 @@ fn test_local_folders_are_listed_and_replaced_by_id() {
     let ids: Vec<&str> = s.local_folders().iter().map(|f| f.id.as_str()).collect();
     assert_eq!(ids, vec!["a", "b"]);
 
-    // Re-adding a folder id replaces that folder only, in place.
     s.add_local_folder(folder("b", "Beta renamed", Vec::new()));
     let labels: Vec<(&str, &str)> = s
         .local_folders()
@@ -64,7 +60,6 @@ fn test_folder_is_shared_only_with_its_linked_devices() {
     assert!(!s.is_folder_shared_with("saves", &other), "unlinked peer");
     assert!(!s.is_folder_shared_with("music", &linked), "another folder");
 
-    // Replacing the list replaces the authorization.
     s.set_folder_devices("saves", vec![other]);
     assert!(!s.is_folder_shared_with("saves", &linked));
     assert!(s.is_folder_shared_with("saves", &other));
@@ -98,7 +93,6 @@ fn test_configured_folders_for_peer_uses_labels_and_filters_by_peer() {
         ]
     );
 
-    // Clearing the label falls back to the folder ID.
     s.set_folder_label("labeled", "");
     let for_b = s.configured_folders_for_peer(&peer_b);
     let summary_b: Vec<(&str, &str)> = for_b

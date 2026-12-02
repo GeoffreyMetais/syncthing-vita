@@ -1,5 +1,3 @@
-//! Modal Dialog: Create a new share on PS Vita (from template or custom `ux0:` folder).
-
 use crate::domain::interaction::{HitMap, PadKey, UiAction};
 use crate::domain::{AppState, NEW_SHARE_TEMPLATES};
 use crate::ui::gfx::{Align, FontWeight, Gfx, Icon, PadButton};
@@ -10,10 +8,8 @@ use crate::ui::widgets::{
     ModalHeader,
 };
 
-/// Height of the touch target of a template row.
 const TEMPLATE_ROW_H: i32 = 44;
 
-/// Modal Dialog 1: Create a new share on PS Vita (from template or custom `ux0:` folder).
 pub fn render_create_share_modal(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -45,7 +41,6 @@ pub fn render_create_share_modal(
     for (i, &(fid, label, path)) in NEW_SHARE_TEMPLATES.iter().enumerate() {
         let ry = dy + 90 + (i as i32) * 50;
         let cy = ry + 21;
-        // Touching a template picks it.
         declare_touch(hits, dx, ry, w, TEMPLATE_ROW_H, UiAction::ModalRow(i));
         let is_sel = i == selected_idx;
 

@@ -1,5 +1,3 @@
-//! `lookup`: asks the configured Global Discovery servers where a device can be reached.
-
 use std::io;
 use std::path::Path;
 

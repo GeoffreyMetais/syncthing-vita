@@ -1,5 +1,3 @@
-//! Signature verification algorithms for `rustls` and `rustls-webpki`.
-
 use der::Decode;
 use digest::Digest;
 use p256::ecdsa::signature::hazmat::PrehashVerifier;

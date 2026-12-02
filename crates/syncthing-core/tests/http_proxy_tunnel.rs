@@ -1,6 +1,3 @@
-//! `CONNECT` tunnel responses of `tls::proxy::HttpProxy`: the response head size limit, a
-//! proxy that closes without answering, and the host / port split of unbracketed IPv6 hosts.
-
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::thread::{self, JoinHandle};
@@ -10,7 +7,6 @@ use syncthing_core::HttpProxy;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Reads the `CONNECT` request head of `client` (up to the blank line).
 fn read_connect_head(client: &mut TcpStream) -> String {
     let mut head = Vec::new();
     let mut byte = [0u8; 1];
@@ -23,7 +19,6 @@ fn read_connect_head(client: &mut TcpStream) -> String {
     String::from_utf8_lossy(&head).into_owned()
 }
 
-/// A proxy that reads the `CONNECT` head, then writes `reply` as its answer and closes.
 fn spawn_proxy_replying(reply: Vec<u8>) -> (u16, JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind proxy");
     let port = listener.local_addr().expect("address").port();
@@ -42,8 +37,6 @@ fn proxy_at(port: u16) -> HttpProxy {
 
 #[test]
 fn a_proxy_answer_head_under_16_kib_is_accepted() {
-    // A 4 KiB head (padding header) is well within the limit. The tunnel target is not
-    // contacted by this fake proxy, so any port will do.
     let padding = "a".repeat(4000);
     let reply = format!("HTTP/1.1 200 OK\r\nX-Pad: {padding}\r\n\r\n").into_bytes();
     let (proxy_port, proxy) = spawn_proxy_replying(reply);
@@ -64,8 +57,6 @@ fn a_proxy_answer_head_over_16_kib_is_refused() {
 
 #[test]
 fn an_oversized_answer_head_is_refused_while_the_proxy_keeps_the_connection_open() {
-    // The proxy never closes: the head must be refused once it exceeds the limit,
-    // not when the connection ends (which would surface as a read timeout).
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind proxy");
     let port = listener.local_addr().expect("address").port();
     let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
@@ -86,7 +77,6 @@ fn an_oversized_answer_head_is_refused_while_the_proxy_keeps_the_connection_open
 
 #[test]
 fn a_proxy_closing_without_an_answer_is_an_invalid_response() {
-    // Nothing is written: the proxy closes right after reading the request.
     let (proxy_port, proxy) = spawn_proxy_replying(Vec::new());
     let err = proxy_at(proxy_port)
         .connect("127.0.0.1", 9, TIMEOUT)

@@ -1,5 +1,3 @@
-//! Private key loading and TLS handshake signing for ECDSA (P-256, P-384) and Ed25519.
-
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -158,7 +156,6 @@ impl Signer for Ed25519Signer {
     }
 }
 
-/// Decodes an ECDSA (P-256 / P-384) or Ed25519 private key from DER.
 pub fn any_supported_type(der: &PrivateKeyDer<'_>) -> Result<Arc<dyn SigningKey>, Error> {
     EcdsaSigningKeyP256::try_from(der)
         .map(|k| Arc::new(k) as Arc<dyn SigningKey>)

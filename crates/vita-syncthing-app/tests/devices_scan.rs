@@ -1,7 +1,3 @@
-//! `DevicesScan`: LAN scan of the `ManageDevices` dialog — immediate for a share with no linked
-//! device, after `DEVICES_DIALOG_SCAN_DELAY` otherwise (cancelled when the dialog closes), also
-//! while another device is connected.
-
 mod common;
 
 use common::{press, tap_action, temp_test_dir};
@@ -13,7 +9,6 @@ use vita_syncthing_app::infrastructure::{ConfigRepository, BTN_CIRCLE};
 
 const PEER: DeviceId = DeviceId([0x42; 32]);
 
-/// One share `saves` (linked to `PEER` when `linked`), `PEER` known, no dialog open, idle.
 fn setup(name: &str, linked: bool) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);
@@ -29,7 +24,6 @@ fn setup(name: &str, linked: bool) -> (String, ConfigRepository, AppState) {
     (dir, repo, state)
 }
 
-/// Runs `vblanks` main-loop ticks; returns the VBlank (1-based) at which a scan started.
 fn run_ticks(state: &mut AppState, vblanks: u32) -> Option<u32> {
     (1..=vblanks).find(|_| DevicesScan::tick(state) == UserCommand::ScanLan)
 }
@@ -42,7 +36,6 @@ fn test_share_without_linked_device_scans_on_opening() {
         UserCommand::ScanLan
     );
     assert!(matches!(state.modal, ModalDialog::ManageDevices { .. }));
-    // Once per opening: nothing more while the dialog stays open.
     assert_eq!(press(&mut state, &repo, 0), UserCommand::None);
     assert_eq!(run_ticks(&mut state, 2 * DEVICES_DIALOG_SCAN_DELAY), None);
     let _ = std::fs::remove_dir_all(&dir);
@@ -73,7 +66,6 @@ fn test_closing_the_dialog_cancels_the_delayed_scan() {
     assert_eq!(state.devices_scan_countdown, None);
     assert_eq!(run_ticks(&mut state, 2 * DEVICES_DIALOG_SCAN_DELAY), None);
 
-    // Reopening starts a full delay again.
     tap_action(&mut state, &repo, UiAction::ManageDevices(0));
     assert_eq!(
         run_ticks(&mut state, 2 * DEVICES_DIALOG_SCAN_DELAY),
@@ -110,7 +102,6 @@ fn test_on_input_arms_or_fires_the_scan_only_when_the_dialog_opens() {
         selected_dev_idx: 0,
     };
 
-    // Opening with a linked device arms the delayed scan without scanning now.
     state.modal = dialog;
     assert_eq!(
         DevicesScan::on_input(ModalDialog::None, &mut state),
@@ -121,12 +112,10 @@ fn test_on_input_arms_or_fires_the_scan_only_when_the_dialog_opens() {
         Some(DEVICES_DIALOG_SCAN_DELAY)
     );
 
-    // The dialog was already open before this frame: nothing is re-armed.
     state.devices_scan_countdown = Some(7);
     assert_eq!(DevicesScan::on_input(dialog, &mut state), UserCommand::None);
     assert_eq!(state.devices_scan_countdown, Some(7));
 
-    // A share index that does not exist has no linked device: scan at once.
     state.modal = ModalDialog::ManageDevices {
         share_idx: 9,
         selected_dev_idx: 0,
@@ -137,13 +126,11 @@ fn test_on_input_arms_or_fires_the_scan_only_when_the_dialog_opens() {
     );
     assert_eq!(state.devices_scan_countdown, None);
 
-    // No dialog open: the countdown is dropped.
     state.modal = ModalDialog::None;
     state.devices_scan_countdown = Some(5);
     assert_eq!(DevicesScan::on_input(dialog, &mut state), UserCommand::None);
     assert_eq!(state.devices_scan_countdown, None);
 
-    // The same on a tick with no dialog open.
     state.devices_scan_countdown = Some(5);
     assert_eq!(DevicesScan::tick(&mut state), UserCommand::None);
     assert_eq!(state.devices_scan_countdown, None);

@@ -1,5 +1,3 @@
-//! Dynamic frame rate: frames are only rendered when the screen changes.
-
 use vita_syncthing_app::application::frame_pacing::{
     ANIMATION_INTERVAL, BACKGROUND_INTERVAL, IDLE_REFRESH_INTERVAL,
 };
@@ -27,7 +25,6 @@ const IDLE: FrameSignals = FrameSignals {
     animating: false,
 };
 
-/// Ticks `vblanks` times with `signals` and returns how many frames were rendered.
 fn count_frames(pacer: &mut FramePacer, signals: FrameSignals, vblanks: u32) -> u32 {
     (0..vblanks)
         .filter(|_| pacer.tick(signals).is_some())
@@ -70,12 +67,10 @@ fn test_animation_runs_at_thirty_fps() {
 #[test]
 fn test_background_changes_are_coalesced() {
     let mut pacer = settled_pacer();
-    // Worker messages on every VBlank (fast transfer): at most 10 FPS.
     assert_eq!(
         count_frames(&mut pacer, BACKGROUND, 60),
         60 / BACKGROUND_INTERVAL
     );
-    // A single change is not lost: it is rendered once the interval has elapsed.
     let mut pacer = settled_pacer();
     assert_eq!(pacer.tick(BACKGROUND), None);
     let rendered = (1..BACKGROUND_INTERVAL)
@@ -118,19 +113,14 @@ fn test_first_tick_renders_with_the_elapsed_count_of_a_new_pacer() {
 #[test]
 fn test_user_frame_clears_a_pending_background_update() {
     let mut pacer = settled_pacer();
-    // A background change waits for its rate-limited redraw...
     assert_eq!(pacer.tick(BACKGROUND), None);
-    // ...but a user frame renders the screen anyway, with the background change in it.
     assert_eq!(pacer.tick(USER), Some(2));
-    // Nothing is left to redraw before the idle refresh.
     assert_eq!(count_frames(&mut pacer, IDLE, IDLE_REFRESH_INTERVAL - 1), 0);
 }
 
 #[test]
 fn test_background_interval_is_measured_from_the_last_rendered_frame() {
     let mut pacer = settled_pacer();
-    // Two VBlanks after the last frame, a background change arrives: it waits until the
-    // interval counted from that frame has elapsed.
     assert_eq!(pacer.tick(IDLE), None);
     assert_eq!(pacer.tick(IDLE), None);
     let mut rendered = None;

@@ -1,7 +1,3 @@
-//! Local stand-ins for Syncthing infrastructure, on 127.0.0.1: TLS services (relays, HTTPS
-//! discovery servers), a plain TCP session port of a relay, and the environment isolation the
-//! daemon needs so that no test ever reaches the Internet.
-
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
@@ -15,15 +11,10 @@ use syncthing_cli::config::{save_config, Config, DeviceConfig};
 use syncthing_core::tls::verifier::SyncthingClientVerifier;
 use syncthing_core::DeviceIdentity;
 
-/// Server side of an accepted TLS connection.
 pub type ServerStream = StreamOwned<ServerConnection, TcpStream>;
 
-/// I/O timeout of every server-side connection: a client that stops talking ends its handler
-/// instead of blocking it forever.
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Proxy and CA variables read by the daemon's HTTPS client: removed so that a test talks to
-/// its 127.0.0.1 servers directly.
 const PROXY_VARS: [&str; 5] = [
     "HTTPS_PROXY",
     "https_proxy",
@@ -32,16 +23,12 @@ const PROXY_VARS: [&str; 5] = [
     "SSL_CERT_FILE",
 ];
 
-/// Removes the proxy variables from this test process (children inherit them).
 pub fn isolate_proxy_env() {
     for var in PROXY_VARS {
         std::env::remove_var(var);
     }
 }
 
-/// Starts a TLS server presenting `identity` on a free loopback port, negotiating `alpn` when
-/// it is not empty. `handler` runs on its own thread for every connection; the server runs
-/// until the test process exits.
 pub fn spawn_tls_service<F>(
     identity: &DeviceIdentity,
     alpn: &[u8],
@@ -93,8 +80,6 @@ where
     port
 }
 
-/// A plain TCP port on loopback serving one connection per call of `handler` (a relay's
-/// session port, which carries no TLS of its own).
 pub fn spawn_tcp_service<F>(handler: F) -> u16
 where
     F: Fn(TcpStream) + Send + Sync + 'static,
@@ -111,22 +96,13 @@ where
     port
 }
 
-// ---------------------------------------------------------------------------
-// HTTPS (Global Discovery)
-// ---------------------------------------------------------------------------
-
-/// An HTTP/1.1 request as received by a test server.
 #[derive(Debug, Clone)]
 pub struct HttpRequest {
-    /// Request line, e.g. `GET /v2/?device=... HTTP/1.1`.
     pub request_line: String,
-    /// Request head, including the request line.
     pub head: String,
-    /// Body, read as `Content-Length` bytes.
     pub body: String,
 }
 
-/// Reads one HTTP/1.1 request (head, then `Content-Length` bytes of body).
 pub fn read_http_request(stream: &mut ServerStream) -> io::Result<HttpRequest> {
     let mut raw = Vec::new();
     while !raw.ends_with(b"\r\n\r\n") {
@@ -156,7 +132,6 @@ pub fn read_http_request(stream: &mut ServerStream) -> io::Result<HttpRequest> {
     })
 }
 
-/// A response of an HTTPS test server: status line (`200 OK`), headers, body.
 #[derive(Debug, Clone)]
 pub struct HttpReply {
     pub status: String,
@@ -187,7 +162,6 @@ impl HttpReply {
     }
 }
 
-/// Writes a complete HTTP/1.1 response with `Connection: close`, then ends the TLS session.
 fn write_http_reply(stream: &mut ServerStream, reply: &HttpReply) -> io::Result<()> {
     let mut response = format!("HTTP/1.1 {}\r\n", reply.status);
     for (name, value) in &reply.headers {
@@ -203,8 +177,6 @@ fn write_http_reply(stream: &mut ServerStream, reply: &HttpReply) -> io::Result<
     stream.flush()
 }
 
-/// Starts a Global Discovery stand-in presenting `identity` (its `?id=` pin is the device ID).
-/// `respond` answers each request; the returned log holds every request received, in order.
 pub fn spawn_https_service<F>(
     identity: &DeviceIdentity,
     require_client_cert: bool,
@@ -226,22 +198,16 @@ where
     (port, log)
 }
 
-/// Number of requests recorded in `log`.
 pub fn request_count(log: &Arc<Mutex<Vec<HttpRequest>>>) -> usize {
     log.lock().unwrap_or_else(|p| p.into_inner()).len()
 }
 
-/// `https://127.0.0.1:<port>/v2/?<query>&id=<pin>`: a server URL with its certificate pinned.
 pub fn https_url(port: u16, pin: &DeviceIdentity, query: &str) -> String {
     format!(
         "https://127.0.0.1:{port}/v2/?{query}&id={}",
         pin.device_id.to_syncthing_string()
     )
 }
-
-// ---------------------------------------------------------------------------
-// Relay Protocol v1 frames
-// ---------------------------------------------------------------------------
 
 pub const MSG_PING: i32 = 0;
 pub const MSG_PONG: i32 = 1;
@@ -257,7 +223,6 @@ fn push_xdr_opaque(buf: &mut Vec<u8>, data: &[u8]) {
     buf.extend(std::iter::repeat_n(0u8, pad));
 }
 
-/// One frame: magic, type, payload length, payload.
 pub fn frame(msg_type: i32, payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(12 + payload.len());
     out.extend_from_slice(&0x9E79_BC40u32.to_be_bytes());
@@ -267,7 +232,6 @@ pub fn frame(msg_type: i32, payload: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Reads one frame and returns its type and payload.
 pub fn read_frame(stream: &mut impl Read) -> io::Result<(i32, Vec<u8>)> {
     let mut header = [0u8; 12];
     stream.read_exact(&mut header)?;
@@ -278,7 +242,6 @@ pub fn read_frame(stream: &mut impl Read) -> io::Result<(i32, Vec<u8>)> {
     Ok((msg_type, payload))
 }
 
-/// A `Response` frame with `code` and `message`.
 pub fn response_frame(code: i32, message: &str) -> Vec<u8> {
     let mut payload = Vec::new();
     payload.extend_from_slice(&code.to_be_bytes());
@@ -286,8 +249,6 @@ pub fn response_frame(code: i32, message: &str) -> Vec<u8> {
     frame(MSG_RESPONSE, &payload)
 }
 
-/// A `SessionInvitation` frame from device `from`, to be joined at `port` on the relay's
-/// address (an empty `address` means the relay's own).
 pub fn invitation_frame(from: &[u8], key: &[u8], port: u16, server_socket: bool) -> Vec<u8> {
     let mut payload = Vec::new();
     push_xdr_opaque(&mut payload, from);
@@ -298,11 +259,8 @@ pub fn invitation_frame(from: &[u8], key: &[u8], port: u16, server_socket: bool)
     frame(MSG_SESSION_INVITATION, &payload)
 }
 
-/// ALPN of the Relay Protocol v1.
 pub const RELAY_ALPN: &[u8] = b"bep-relay";
 
-/// A relay stand-in: it answers the join request with success, then runs `after_join` on the
-/// joined connection (which it ends by returning).
 pub fn spawn_relay<F>(identity: &DeviceIdentity, after_join: F) -> u16
 where
     F: Fn(&mut ServerStream) + Send + Sync + 'static,
@@ -319,13 +277,10 @@ where
     })
 }
 
-/// Reads frames until the connection ends (the daemon going away, or the read timeout).
 pub fn drain_frames(stream: &mut impl Read) {
     while read_frame(stream).is_ok() {}
 }
 
-/// Writes a configuration in which `peer_id` is the only device, at `addresses`, announcing to
-/// and looking up on exactly `announce` and `lookup` (no default server is contacted).
 pub fn save_peer_config(
     home: &Path,
     peer_id: &str,

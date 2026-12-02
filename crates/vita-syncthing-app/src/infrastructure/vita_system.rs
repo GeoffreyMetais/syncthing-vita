@@ -1,5 +1,3 @@
-//! PS Vita system initialization (`SceSysmodule`, `SceSysmem`, `SceNet`, `SceNetCtl`, `SceLibKernel`, `SceAppUtil`).
-
 use crate::domain::Language;
 
 #[cfg(target_os = "vita")]
@@ -14,7 +12,6 @@ pub mod vita_ffi {
     pub const SCE_SYSMODULE_APPUTIL: c_ushort = 0x000F;
     pub const SCE_SYSTEM_PARAM_ID_LANG: c_uint = 1;
     pub const SCE_KERNEL_MEMBLOCK_TYPE_USER_RW: u32 = 0x0C20_D060;
-    /// Prevents automatic standby only; the screen may still dim and switch off.
     pub const SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND: c_int = 1;
 
     #[repr(C)]
@@ -60,7 +57,6 @@ pub mod vita_ffi {
 
     #[link(name = "ScePower_stub")]
     extern "C" {
-        /// Returns 1 when the console runs on external power (AC adapter / USB charging).
         pub fn scePowerIsPowerOnline() -> c_int;
         pub fn scePowerGetArmClockFrequency() -> c_int;
         pub fn scePowerSetArmClockFrequency(freq: c_int) -> c_int;
@@ -90,7 +86,6 @@ pub mod vita_ffi {
     }
 }
 
-/// Initializes PS Vita's networking stack (`SCE_SYSMODULE_NET`, `SceNetMemory`, `sceNetInit`, `sceNetCtlInit`).
 #[cfg(target_os = "vita")]
 pub fn init_vita_network() -> Result<Vec<u8>, String> {
     use std::ptr;
@@ -104,7 +99,6 @@ pub fn init_vita_network() -> Result<Vec<u8>, String> {
     const SCE_NET_CTL_ERROR_NOT_TERMINATED: u32 = 0x80412102;
 
     unsafe {
-        // Must load SCE_SYSMODULE_NET (0x0001) on real PS Vita hardware before calling sceNetInit
         let _ = sceSysmoduleLoadModule(SCE_SYSMODULE_NET);
 
         let mut net_memory = Vec::new();
@@ -136,9 +130,7 @@ pub fn init_vita_network() -> Result<Vec<u8>, String> {
         }
 
         let ctl_ret = sceNetCtlInit();
-        if ctl_ret < 0 && (ctl_ret as u32) != SCE_NET_CTL_ERROR_NOT_TERMINATED {
-            // Non-blocking in Vita3K / if already initialized
-        }
+        if ctl_ret < 0 && (ctl_ret as u32) != SCE_NET_CTL_ERROR_NOT_TERMINATED {}
 
         Ok(net_memory)
     }
@@ -149,9 +141,6 @@ pub fn init_vita_network() -> Result<Vec<u8>, String> {
     Ok(Vec::new())
 }
 
-/// Keeps the PS Vita out of automatic standby (see `application::power_policy` for when).
-/// Standby suspends Wi-Fi and drops every BEP connection; the screen can still dim / switch off.
-/// Must be called periodically (the standby timer is reset by each call).
 #[cfg(target_os = "vita")]
 pub fn keep_system_awake() {
     unsafe {
@@ -162,7 +151,6 @@ pub fn keep_system_awake() {
 #[cfg(not(target_os = "vita"))]
 pub fn keep_system_awake() {}
 
-/// Returns `true` when the console is on external power (charging).
 #[cfg(target_os = "vita")]
 pub fn is_on_external_power() -> bool {
     unsafe { vita_ffi::scePowerIsPowerOnline() == 1 }
@@ -173,9 +161,6 @@ pub fn is_on_external_power() -> bool {
     false
 }
 
-/// Sets the ARM CPU clock (MHz) if it differs from the current one (see
-/// `application::power_policy::cpu_clock`). Safe to call periodically: the system may reset
-/// the clock after standby.
 #[cfg(target_os = "vita")]
 pub fn set_cpu_clock_mhz(mhz: u32) {
     unsafe {
@@ -188,7 +173,6 @@ pub fn set_cpu_clock_mhz(mhz: u32) {
 #[cfg(not(target_os = "vita"))]
 pub fn set_cpu_clock_mhz(_mhz: u32) {}
 
-/// Detects the system language from VitaSDK `SceAppUtil` (on PS Vita) or environment variables (on host).
 #[cfg(target_os = "vita")]
 pub fn detect_system_language() -> Language {
     use vita_ffi::{

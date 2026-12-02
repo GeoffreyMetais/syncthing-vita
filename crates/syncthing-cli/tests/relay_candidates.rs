@@ -1,6 +1,3 @@
-//! Relays to try, in order: the configured ones, or the public pool (fetched over HTTPS,
-//! pinned to its certificate) in a rotated order.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -41,8 +38,6 @@ fn context(static_relays: Vec<String>, pool_url: String) -> DaemonContext {
     )
 }
 
-/// Serves `body` as the relay pool to one HTTPS connection, from a certificate whose hash is
-/// the returned pin. Returns the pool URL (pinned) once listening.
 fn serve_pool(body: &'static str) -> String {
     let identity = DeviceIdentity::from_seed(&[60; 32]).expect("identity");
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
@@ -62,7 +57,6 @@ fn serve_pool(body: &'static str) -> String {
         let (tcp, _) = listener.accept().expect("accept");
         let conn = ServerConnection::new(config).expect("server connection");
         let mut stream = StreamOwned::new(conn, tcp);
-        // Read the request head, then answer with the pool.
         let mut head = Vec::new();
         while !head.ends_with(b"\r\n\r\n") {
             let mut byte = [0u8; 1];

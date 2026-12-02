@@ -1,5 +1,3 @@
-//! Italian (`it`) string catalog for VitaSyncthing.
-
 use super::{Messages, Strings};
 use crate::domain::Language;
 
@@ -7,7 +5,6 @@ pub static STRINGS_IT: Strings = Strings {
     messages: &MESSAGES_IT,
     language: Language::Italian,
 
-    // Common Actions
     action_cancel: "Annulla",
     action_save: "Salva",
     action_delete: "Elimina",
@@ -43,7 +40,6 @@ pub static STRINGS_IT: Strings = Strings {
     action_hide_keyboard: "Nascondi tastiera",
     action_backspace: "Backspace",
 
-    // Status Badges & Chips
     status_ready: "Pronto",
     status_offline: "Offline",
     status_syncing: "Sincronizzazione",
@@ -54,7 +50,6 @@ pub static STRINGS_IT: Strings = Strings {
     share_mode_read_only: "Sola lettura",
     share_mode_send_only: "Solo invio",
 
-    // Navigation & Sidebar
     tab_overview: "Panoramica",
     tab_files: "File",
     tab_settings: "Impostazioni",
@@ -66,7 +61,6 @@ pub static STRINGS_IT: Strings = Strings {
     protocol_tls: "BEP/1.0 TLS 1.3",
     protocol_discovery: "UDP 21027...",
 
-    // Controller Hints
     hint_navigate: "Naviga",
     hint_select: "Seleziona",
     hint_toggle: "Attiva/Disattiva",
@@ -96,25 +90,21 @@ pub static STRINGS_IT: Strings = Strings {
     hint_confirm_add: "Conferma e aggiungi",
     hint_type_key: "Premi tasto",
 
-    // Screen 1: Dashboard (Overview)
     dashboard_title: "Panoramica",
     hero_this_device: "Questo dispositivo",
     hero_device_name: "PlayStation Vita",
     hero_device_id_label: "ID dispositivo",
 
-    // Screen 2: Shared Folders
     msg_no_shares: "Nessuna cartella condivisa configurata",
     msg_no_shares_hint_1:
         "Premi Triangolo (Nuova condivisione) per creare una cartella su PS Vita,",
     msg_no_shares_hint_2: "o tocca la scheda di sincronizzazione per importare cartelle condivise.",
 
-    // Screen 3: Files & Folder Picker
     picker_title_create: "Condividi una cartella",
     picker_subtitle_create: "Seleziona una cartella da condividere, aprila per esplorare i file",
     picker_title_choose: "Scegli la cartella di destinazione",
     picker_default_share: "Condivisione predefinita",
 
-    // Screen 4: Settings & Protocol Log
     settings_title: "Impostazioni e registro",
     settings_subtitle: "Schermo e BEP/1.0",
     settings_sec_display: "SCHERMO E SALVASCHERMO OLED",
@@ -132,7 +122,6 @@ pub static STRINGS_IT: Strings = Strings {
     settings_language_system: "Lingua di sistema",
     action_change_language: "Cambia lingua",
 
-    // Log viewer
     logs_title: "Registro",
     logs_scope_session: "Questa sessione",
     logs_scope_history: "Cronologia completa · syncthing.log",
@@ -143,15 +132,12 @@ pub static STRINGS_IT: Strings = Strings {
     hint_older: "Più vecchi",
     hint_newer: "Più recenti",
 
-    // Screensaver
     saver_wake_hint: "Tocca lo schermo o premi un tasto per riattivare",
 
-    // Modals: Create Share
     modal_create_share_title: "Crea nuova condivisione",
     modal_create_share_subtitle: "Scegli una cartella predefinita o esplora ux0: per condividere",
     modal_create_share_browse_sub: "Apri l'esploratore di directory interattivo ux0:",
 
-    // Modals: Manage Devices
     modal_manage_devices_default_title: "Condivisione",
     modal_manage_devices_subtitle_incomplete:
         "Collega almeno un dispositivo per completare la condivisione",
@@ -163,7 +149,6 @@ pub static STRINGS_IT: Strings = Strings {
     modal_manage_devices_empty_hint:
         "Premi Quadrato (Aggiungi con ID) o Triangolo per scansionare.",
 
-    // Modals: Add Device
     modal_add_device_title: "Aggiungi dispositivo remoto tramite ID",
     modal_add_device_subtitle: "Inserisci l'ID breve a 7 caratteri o l'ID completo a 56 caratteri",
     modal_add_device_example: "es. MFZWI3D o MFZWI3D-BONSGYC-... (tocca per digitare)",
@@ -173,21 +158,18 @@ pub static STRINGS_IT: Strings = Strings {
     modal_add_device_name_empty: "(tocca per inserire il nome)",
     modal_add_device_confirm: "Aggiungi dispositivo",
 
-    // Modals: Confirm Delete
     modal_delete_share_title: "Eliminare questa condivisione?",
     modal_delete_share_subtitle:
         "La cartella non sarà più sincronizzata con i dispositivi collegati",
     modal_delete_share_decline_hint:
         "Le future offerte dei peer verranno rifiutate (modificabile in Impostazioni).",
 
-    // Modals: Confirm Revert (read-only share)
     action_revert: "Ripristina",
     modal_revert_title: "Annullare le modifiche locali?",
     modal_revert_subtitle: "La versione dei dispositivi sostituisce quella della PS Vita",
     modal_revert_added_hint: "I file aggiunti sulla PS Vita vengono eliminati.",
     modal_revert_restored_hint: "I file modificati o eliminati vengono riscaricati.",
 
-    // Modals: Confirm Quit
     modal_quit_title: "Uscire da VitaSync?",
     modal_quit_subtitle: "Conferma per chiudere l'applicazione e tornare alla LiveArea",
     modal_quit_syncing_warn: "Una sincronizzazione BEP/1.0 è attualmente in corso.",
@@ -195,7 +177,6 @@ pub static STRINGS_IT: Strings = Strings {
     modal_quit_idle_ready: "Sei sicuro di voler uscire da VitaSync?",
     modal_quit_idle_hint: "Tutte le configurazioni e impostazioni sono salvate su ux0:.",
 
-    // Modals: Device ID
     modal_device_id_title: "ID dispositivo PS Vita Syncthing",
     modal_device_id_subtitle:
         "Scansiona questo codice QR in Syncthing o inserisci l'ID a 56 caratteri",
@@ -207,24 +188,20 @@ pub static STRINGS_IT: Strings = Strings {
     modal_device_id_scan_hint:
         "Su smartphone/PC: Syncthing > Dispositivi > Aggiungi > Scansiona QR",
 
-    // Modals: Folder Offer
     modal_folder_offer_title: "Nuova cartella condivisa",
     modal_folder_offer_hint:
         "Accetta per scegliere una cartella su ux0:. Nessun sync prima dell'attivazione.",
 
-    // Modals: Device Offer
     modal_device_offer_title: "Nuovo dispositivo",
     modal_device_offer_hint:
         "Accettare consente a questo dispositivo di connettersi e proporre cartelle condivise.",
     modal_device_offer_via_relay: "un relay Syncthing",
 
-    // Modals: Scan QR
     modal_scan_qr_title: "Scansiona codice QR del dispositivo",
     modal_scan_qr_subtitle:
         "Syncthing: Azioni > Mostra ID, poi inquadra con la fotocamera posteriore",
 };
 
-/// IT templates for `UiText` messages.
 pub static MESSAGES_IT: Messages = Messages {
     ready_tap_sync_card: "Pronto · Tocca la scheda di sincronizzazione",
     ready_manual_pairing: "Pronto (LAN manuale)",

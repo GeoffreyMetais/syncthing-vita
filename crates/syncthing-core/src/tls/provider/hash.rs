@@ -1,5 +1,3 @@
-//! SHA-256 and SHA-384 hash providers for `rustls`.
-
 use digest::{Digest, OutputSizeUser};
 use rustls::crypto::hash::{self, Context, Hash, HashAlgorithm, Output};
 use sha2::{Sha256, Sha384};

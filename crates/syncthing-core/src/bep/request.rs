@@ -1,10 +1,7 @@
-//! Block transfer messages: `Request` (type 3) and `Response` (type 4).
-
 use std::io;
 
 use crate::proto::{decode_varint, encode_bytes_field, encode_varint_field, WireIter};
 
-/// `Request` message (type 3) to request or serve a file block.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepRequest {
     pub id: i32,
@@ -84,7 +81,6 @@ impl BepRequest {
     }
 }
 
-/// `Response` message (type 4) containing block data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepResponse {
     pub id: i32,

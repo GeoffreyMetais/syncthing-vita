@@ -1,25 +1,3 @@
-//! End-to-end test for the off-LAN Global Discovery fallback race:
-//!
-//! When a linked peer has a previously saved LAN IP in `devices.cfg` that is unreachable outside
-//! the home LAN, `run_peer_session_loop` acquires a `SessionClaim` and blocks on the dead LAN
-//! endpoint for `CONNECT_TIMEOUT` (4 s). While that dialing claim is held, the coordinator runs
-//! `refresh_global_endpoints`.
-//!
-//! Before the fix, `refresh_global_endpoints` checked `claims.claimed_ids()`, mistook the
-//! dialing claim for an established session, skipped Global Discovery, and left the app stuck
-//! on `Peer unreachable (waiting for LAN)`.
-//!
-//! This test drives the real `run_peer_session_loop`, `refresh_global_endpoints_with`,
-//! `SessionClaims`, and a real `syncthing-core` BEP/1.0 TLS server end to end and verifies:
-//! 1. While `run_peer_session_loop` holds the claim on the unresponsive LAN endpoint,
-//!    `refresh_global_endpoints_with` still queries Global Discovery and caches the peer's
-//!    reachable endpoint.
-//! 2. After the dead LAN attempt times out, `run_peer_session_loop` connects to the Global
-//!    Discovery endpoint, completes TLS 1.3 + BEP/1.0 sync, and exchanges files in both
-//!    directions.
-//! 3. Once the session is established (`PeerConnected`), `claims.established_ids()` contains the
-//!    peer and subsequent `refresh_global_endpoints_with` calls skip Global Discovery.
-
 use std::fs;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -95,8 +73,6 @@ fn off_lan_stale_lan_ip_falls_back_to_global_discovery_and_syncs_both_ways() {
     let vita_storage = make_storage(&vita_dir.0, folder_id, server_identity.device_id);
     let server_storage = make_storage(&server_dir.0, folder_id, vita_identity.device_id);
 
-    // 1. Blackhole TCP listener simulating a stale/unresponsive LAN IP that keeps
-    //    `connect_and_sync` blocked for `CONNECT_TIMEOUT` while holding `SessionClaim`.
     let dead_lan_listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let dead_lan_addr = dead_lan_listener.local_addr().unwrap();
     dead_lan_listener.set_nonblocking(true).unwrap();
@@ -116,7 +92,6 @@ fn off_lan_stale_lan_ip_falls_back_to_global_discovery_and_syncs_both_ways() {
         drop(parked);
     });
 
-    // 2. Real BEP/1.0 server listening on a separate endpoint (returned only by Global Discovery).
     let server_listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let server_addr = server_listener.local_addr().unwrap();
     server_listener.set_nonblocking(true).unwrap();
@@ -154,7 +129,6 @@ fn off_lan_stale_lan_ip_falls_back_to_global_discovery_and_syncs_both_ways() {
         }
     });
 
-    // 3. Vita peer session loop configured with the stale/unresponsive LAN address.
     let kd = KnownDevice {
         device_id: server_identity.device_id,
         name: "Home Server".to_owned(),
@@ -181,7 +155,6 @@ fn off_lan_stale_lan_ip_falls_back_to_global_discovery_and_syncs_both_ways() {
     let kd_loop = kd.clone();
     let peer_handle = thread::spawn(move || run_peer_session_loop(kd_loop, shared));
 
-    // 4. Wait until `run_peer_session_loop` is actively dialing the dead LAN IP (holding claim).
     let wait_claim_deadline = Instant::now() + Duration::from_secs(5);
     while !claims.is_claimed(&server_identity.device_id) {
         assert!(
@@ -195,7 +168,6 @@ fn off_lan_stale_lan_ip_falls_back_to_global_discovery_and_syncs_both_ways() {
         "dialing claim must not be reported as established before PeerConnected"
     );
 
-    // 5. Run Global Discovery refresh WHILE the dialing claim is held.
     let lookup_calls = Arc::new(AtomicUsize::new(0));
     let lookup_calls_ref = Arc::clone(&lookup_calls);
     let mut last_errors = Vec::new();
@@ -218,8 +190,6 @@ fn off_lan_stale_lan_ip_falls_back_to_global_discovery_and_syncs_both_ways() {
         "Global Discovery lookup must run even while peer session loop holds a dialing claim"
     );
 
-    // 6. Wait for the dead LAN attempt to time out, the fallback to `server_addr` to connect,
-    //    both files to sync end-to-end, and the session to be marked established.
     let sync_deadline = Instant::now() + Duration::from_secs(20);
     let vita_got_server = vita_dir.0.join("from_server.txt");
     let server_got_vita = server_dir.0.join("from_vita.txt");
@@ -248,7 +218,6 @@ fn off_lan_stale_lan_ip_falls_back_to_global_discovery_and_syncs_both_ways() {
         thread::sleep(Duration::from_millis(50));
     }
 
-    // 7. Once established, Global Discovery must NOT be queried again for this peer.
     let lookup_calls_after = Arc::clone(&lookup_calls);
     refresh_global_endpoints_with(
         std::slice::from_ref(&kd),
@@ -268,7 +237,6 @@ fn off_lan_stale_lan_ip_falls_back_to_global_discovery_and_syncs_both_ways() {
         "Global Discovery lookup must be skipped once the session is established"
     );
 
-    // Clean shutdown.
     vita_control.request_stop();
     server_control.request_stop();
     dead_stop.store(true, Ordering::Release);

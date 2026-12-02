@@ -1,5 +1,3 @@
-//! Dispatch of messages received on the primary connection once the session is established.
-
 use std::io;
 use std::time::Duration;
 
@@ -11,18 +9,12 @@ use crate::bep::{write_bep_message, BepClose, BepDownloadProgress, BepMessageTyp
 use crate::tls::polling::try_read_bep_message;
 use crate::tls::BepTlsStream;
 
-/// What a dispatched primary-connection message resulted in.
 pub enum Dispatched {
-    /// Nothing the caller needs to react to.
     Handled,
-    /// A remote index was applied to a non-paused folder (a sync cycle happened).
     IndexApplied,
-    /// The peer sent `Close` with this reason.
     Closed(String),
 }
 
-/// Next primary-connection message to handle: one deferred during a download first, then
-/// whatever arrives on the stream within `poll_timeout` (`Ok(None)` if nothing does).
 pub fn next_primary_message(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -34,8 +26,6 @@ pub fn next_primary_message(
     try_read_bep_message(stream, poll_timeout)
 }
 
-/// Handles one message of an established session (`ClusterConfig`, `Index` / `IndexUpdate`,
-/// `Request`, `DownloadProgress`, `Ping`, `Close`). Errors are prefixed with the failing stage.
 pub fn dispatch_primary_message(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -77,7 +67,6 @@ pub fn dispatch_primary_message(
     }
 }
 
-/// Prefixes an I/O error with a human-readable stage/context while preserving its kind.
 pub fn with_context(stage: &str, e: io::Error) -> io::Error {
     io::Error::new(e.kind(), format!("{stage}: {e}"))
 }

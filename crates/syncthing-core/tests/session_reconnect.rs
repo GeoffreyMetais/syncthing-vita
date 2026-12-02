@@ -1,6 +1,3 @@
-//! Retry of secondary connections in the persistent loop. The retry interval is long (15 s), so
-//! these sessions last a little over that interval: they run in parallel.
-
 mod common;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -12,11 +9,8 @@ use common::fake_peer::{FakePeer, PeerConn};
 use common::session_driver::{control_with, device_under_test, hello_under_test, run_session};
 use syncthing_core::{BepFolder, BepMessageType, FsSyncStorage};
 
-/// Longer than the secondary retry interval of the persistent loop.
 const SESSION: Duration = Duration::from_millis(17_000);
 
-/// A healthy secondary connection outlives the primary one: its script starts before the
-/// primary's `ClusterConfig` / `Index` exchange, which can take seconds on a loaded machine.
 const SECONDARY_MARGIN: Duration = Duration::from_secs(10);
 
 fn storage_for(name: &str, peer: &FakePeer) -> FsSyncStorage {
@@ -34,7 +28,6 @@ fn storage_for(name: &str, peer: &FakePeer) -> FsSyncStorage {
     storage
 }
 
-/// Primary connection of a two-connection peer: stays connected for `SESSION`.
 fn primary(conn: &mut PeerConn) {
     let vita = device_under_test().device_id;
     conn.send_cluster_config(&["shared"], vita);
@@ -73,7 +66,6 @@ fn test_dropped_secondary_connection_is_reopened_after_the_retry_interval() {
     let attempts = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&attempts);
     let peer = FakePeer::spawn_with_secondaries(0xA2, 2, primary, move |_, _| {
-        // Every secondary connection is closed right away.
         counted.fetch_add(1, Ordering::SeqCst);
     });
     let storage = storage_for("reconnect_dropped", &peer);

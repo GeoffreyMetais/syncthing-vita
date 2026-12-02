@@ -1,14 +1,3 @@
-//! Rolling Adler-32 weak hash (`weak_hash`) for shifted-block reuse.
-//!
-//! Syncthing uses a rolling Adler-32 checksum with `MOD_ADLER = 65521` and initial state
-//! `a = 0, b = 0` (matching Syncthing's `lib/weakhash` / `chmduquesne/rollinghash/adler32`
-//! with zero-initialized accumulators rather than RFC 1950's `a = 1, b = 0`).
-//!
-//! Every `BepBlockInfo` can carry a 32-bit `weak_hash` computed over its exact block bytes:
-//! `((b as u32) << 16) | (a as u32)` where after processing `data[0..n]`:
-//! - `a = (sum_{i=0..n-1} data[i]) mod 65521`
-//! - `b = (sum_{i=0..n-1} (n - i) * data[i]) mod 65521`
-
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -17,19 +6,13 @@ use sha2::{Digest, Sha256};
 
 use crate::bep::{BepBlockInfo, BEP_BLOCK_HASH_LEN, BEP_MAX_BLOCK_SIZE};
 
-/// Largest prime smaller than `2^16`.
 pub const MOD_ADLER: u32 = 65521;
 
-/// Maximum number of candidate byte offsets recorded per `weak_hash` during a streaming file
-/// scan (bounds memory on PS Vita and matches Syncthing's false-positive cap per weak hash).
 const MAX_OFFSETS_PER_WEAK_HASH: usize = 10;
 
-/// Computes Syncthing's Adler-32 weak hash (`a = 0, b = 0` initial state) over `data`.
 pub fn weak_hash(data: &[u8]) -> u32 {
     let mut a: u32 = 0;
     let mut b: u32 = 0;
-    // Process in chunks small enough that `a` and `b` never overflow `u32` before `% MOD_ADLER`.
-    // Max `a` increase over 5552 bytes: 5552 * 255 = 1_415_760; max `b`: ~3.9e9 < u32::MAX.
     for chunk in data.chunks(5552) {
         for &byte in chunk {
             a += u32::from(byte);
@@ -41,7 +24,6 @@ pub fn weak_hash(data: &[u8]) -> u32 {
     (b << 16) | a
 }
 
-/// Rolling Adler-32 window of fixed size `window_len` (`a = 0, b = 0` initial state).
 #[derive(Debug, Clone)]
 pub struct RollingWeakHash {
     window_len: u32,
@@ -50,7 +32,6 @@ pub struct RollingWeakHash {
 }
 
 impl RollingWeakHash {
-    /// Initializes the rolling checksum over the first window `initial`.
     pub fn new(initial: &[u8]) -> Self {
         let mut a: u32 = 0;
         let mut b: u32 = 0;
@@ -69,13 +50,10 @@ impl RollingWeakHash {
         }
     }
 
-    /// Returns the current 32-bit weak hash `((b << 16) | a)`.
     pub fn sum32(&self) -> u32 {
         (self.b << 16) | self.a
     }
 
-    /// Advances the window by one byte (`out_byte` leaving at the front, `in_byte` entering at
-    /// the back) and returns the updated 32-bit weak hash.
     pub fn roll(&mut self, out_byte: u8, in_byte: u8) -> u32 {
         let out = u32::from(out_byte);
         let inp = u32::from(in_byte);
@@ -86,11 +64,6 @@ impl RollingWeakHash {
     }
 }
 
-/// Searches `file` for a single contiguous block of `block_size` bytes whose rolling `weak_hash`
-/// equals `target_weak` and whose SHA-256 equals `target_sha256`.
-///
-/// Uses a bounded ring/sliding buffer in memory (at most `2 * block_size` bytes) so it stays
-/// safe on PS Vita for large files.
 pub fn find_shifted_block(
     file: &mut File,
     block_size: usize,
@@ -119,12 +92,6 @@ pub fn find_shifted_block(
     Ok(Some(block))
 }
 
-/// Scans `file` in a single streaming pass with a rolling window of `block_size` bytes and
-/// returns `sha256 -> file_offset` for every target block in `targets` (`weak_hash -> sha256s`)
-/// found anywhere in `file`.
-///
-/// Memory is bounded by `2 * block_size` for the sliding read buffer plus at most
-/// [`MAX_OFFSETS_PER_WEAK_HASH`] candidate hits verified inline via SHA-256.
 pub fn find_shifted_blocks_in_file(
     file: &mut File,
     block_size: usize,
@@ -145,7 +112,6 @@ pub fn find_shifted_blocks_in_file(
     }
 
     file.seek(SeekFrom::Start(0))?;
-    // Hold two `block_size` regions so we can roll across chunk boundaries without seeking.
     let mut buf = vec![0u8; block_size * 2];
     let filled = read_full_or_eof(file, &mut buf[..block_size])?;
     if filled < block_size {
@@ -202,8 +168,6 @@ pub fn find_shifted_blocks_in_file(
     Ok(found)
 }
 
-/// Computes `weak_hash` for each block in `blocks` that still needs one, using a single pass
-/// over `file` when needed, or returns `blocks` unmodified if already populated.
 pub fn populate_missing_weak_hashes(
     blocks: &[BepBlockInfo],
     path: &std::path::Path,

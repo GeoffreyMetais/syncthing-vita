@@ -1,5 +1,3 @@
-//! BEP session authorization: a peer only reaches folders the local configuration shares with it.
-
 mod common;
 
 use std::io::Cursor;
@@ -21,7 +19,6 @@ const LINKED_PEER: DeviceId = DeviceId([0x22; 32]);
 const OTHER_PEER: DeviceId = DeviceId([0x33; 32]);
 const CONTENT: &[u8] = b"save data";
 
-/// Storage with one file in folder `saves`, shared with `LINKED_PEER` only.
 fn storage_with_shared_file(name: &str) -> FsSyncStorage {
     let root = common::fresh_temp_dir(name);
     let mut storage = FsSyncStorage::new(&root);
@@ -32,7 +29,6 @@ fn storage_with_shared_file(name: &str) -> FsSyncStorage {
     storage
 }
 
-/// Sends a block `Request` for `folder/slot0.bin` as `peer` and returns the `Response`.
 fn request_block(storage: &FsSyncStorage, peer: DeviceId, folder: &str) -> BepResponse {
     let identity = DeviceIdentity::from_seed(&[7u8; 32]).unwrap();
     let hello = test_hello();
@@ -81,7 +77,6 @@ fn test_block_is_refused_to_unlinked_peer() {
 #[test]
 fn test_block_is_refused_for_unconfigured_folder() {
     let storage = storage_with_shared_file("session_serve_unknown");
-    // The file exists on disk under the default root, but the folder is not a configured share.
     let dir = storage.folder_root("stray");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("slot0.bin"), CONTENT).unwrap();
@@ -99,7 +94,6 @@ fn test_block_is_refused_for_paused_folder() {
     assert!(resp.data.is_empty());
 }
 
-/// Identity of the device under test in end-to-end sessions.
 fn test_hello() -> BepHello {
     BepHello::new("Test device", "syncthing-core-tests", "0.0.0")
 }
@@ -126,7 +120,6 @@ fn vita_identity() -> DeviceIdentity {
     DeviceIdentity::from_seed(&[7u8; 32]).unwrap()
 }
 
-/// Runs one single-cycle session against `peer` and returns the emitted events.
 fn sync_once(peer: &FakePeer, storage: &FsSyncStorage) -> (SyncSessionStatus, Vec<SyncEvent>) {
     let mut events = Vec::new();
     let hello = test_hello();
@@ -162,7 +155,6 @@ fn test_session_only_syncs_folders_shared_with_the_peer() {
     assert!(matches!(status, SyncSessionStatus::Active { .. }));
     let received = peer.join();
 
-    // The accepted folder was pulled; the other one was neither written nor requested.
     let pulled = storage.resolve_safe_path("shared", "a.txt");
     assert_eq!(std::fs::read(pulled).unwrap(), b"shared content");
     assert!(!storage.folder_root("secret").exists());
@@ -170,7 +162,6 @@ fn test_session_only_syncs_folders_shared_with_the_peer() {
         assert_eq!(BepRequest::decode(payload).unwrap().folder, "shared");
     }
 
-    // Our `ClusterConfig` and `Index` only mention the accepted folder...
     let configs = payloads(&received, BepMessageType::ClusterConfig);
     let announced: Vec<String> = BepClusterConfig::decode(configs[0])
         .unwrap()
@@ -183,7 +174,6 @@ fn test_session_only_syncs_folders_shared_with_the_peer() {
         assert_eq!(BepIndex::decode(payload).unwrap().folder, "shared");
     }
 
-    // ...while the application still learns about both, to ask for consent.
     let offered = events.iter().find_map(|e| match e {
         SyncEvent::ClusterConfigReceived { folders, .. } => Some(folders.len()),
         _ => None,
@@ -201,7 +191,6 @@ fn test_index_update_received_during_a_download_is_applied() {
         conn.wait_for(BepMessageType::ClusterConfig, Duration::from_secs(5))
             .expect("ClusterConfig reply");
         conn.send_index("shared", vec![first], false);
-        // The update arrives while the device waits for the block of `a.txt`.
         let pending = conn
             .wait_for(BepMessageType::Request, Duration::from_secs(5))
             .expect("block request");
@@ -242,7 +231,6 @@ fn test_local_change_is_published_as_an_incremental_index_update() {
     storage.set_folder_devices("shared", vec![peer.device_id]);
     let local_path = storage.resolve_safe_path("shared", "local.txt");
 
-    // A long rescan interval: only the manual rescan below can publish the change.
     let control = SyncControl::with_tuning(SyncTuning {
         rescan_interval: Duration::from_secs(3600),
         ..SyncTuning::default()
@@ -261,7 +249,6 @@ fn test_local_change_is_published_as_an_incremental_index_update() {
         )
     });
 
-    // Once the initial cycle is over, change the folder locally and ask for a rescan.
     loop {
         let event = events_rx
             .recv_timeout(Duration::from_secs(20))
@@ -281,11 +268,9 @@ fn test_local_change_is_published_as_an_incremental_index_update() {
         let index = BepIndex::decode(payload).unwrap();
         index.files.into_iter().map(|f| f.name).collect()
     };
-    // The full `Index` holds the downloaded file...
     let full = payloads(&received, BepMessageType::Index);
     assert_eq!(full.len(), 1);
     assert_eq!(names(full[0]), vec!["remote.txt".to_owned()]);
-    // ...and the update only the new one, not the whole folder again.
     let updates = payloads(&received, BepMessageType::IndexUpdate);
     assert_eq!(
         names(updates[updates.len() - 1]),
@@ -293,9 +278,6 @@ fn test_local_change_is_published_as_an_incremental_index_update() {
     );
 }
 
-/// A receive-only entry published as a local change (`invalid`) before the peer's index was
-/// known is published again as valid once it turns out the peer has it, although its sequence
-/// number did not change.
 #[test]
 fn test_entry_is_republished_when_its_invalid_flag_changes() {
     let mut folders = FolderSyncState::default();
@@ -324,13 +306,10 @@ fn test_entry_is_republished_when_its_invalid_flag_changes() {
     assert_eq!(names(&update), vec![("a.bin".to_owned(), false)]);
     assert!(folders.take_unpublished(&index(false)).is_empty());
 
-    // And the other way round.
     let update = folders.take_unpublished(&index(true));
     assert_eq!(names(&update), vec![("a.bin".to_owned(), true)]);
 }
 
-/// A file the peer could not serve (error `Response`) is not announced again: the session
-/// retries it at the next rescan instead of leaving it missing until a reconnection.
 #[test]
 fn test_failed_download_is_retried_at_the_next_rescan() {
     let vita_id = vita_identity().device_id;
@@ -340,7 +319,6 @@ fn test_failed_download_is_retried_at_the_next_rescan() {
         conn.wait_for(BepMessageType::ClusterConfig, Duration::from_secs(5))
             .expect("ClusterConfig reply");
         conn.send_index("shared", vec![file], false);
-        // First attempt: the peer cannot serve the block right now.
         let first = conn
             .wait_for(BepMessageType::Request, Duration::from_secs(5))
             .expect("block request");
@@ -352,7 +330,6 @@ fn test_failed_download_is_retried_at_the_next_rescan() {
         conn.send(BepMessageType::Response, &refused.encode());
         conn.wait_for(BepMessageType::Index, Duration::from_secs(10))
             .expect("full Index");
-        // The retry is served, then published.
         conn.wait_for(BepMessageType::IndexUpdate, Duration::from_secs(15))
             .expect("IndexUpdate after the retried download");
     });
@@ -422,7 +399,6 @@ fn test_index_publication_is_batched_and_incremental() {
     };
     let mut state = FolderSyncState::default();
 
-    // First publication: a full `Index`, continued by `IndexUpdate` batches.
     let first = state.take_unpublished(&index);
     let shape: Vec<(BepMessageType, usize)> =
         first.iter().map(|(t, i)| (*t, i.files.len())).collect();
@@ -435,10 +411,8 @@ fn test_index_publication_is_batched_and_incremental() {
         ]
     );
 
-    // Nothing changed: nothing to send.
     assert!(state.take_unpublished(&index).is_empty());
 
-    // One entry changed (new sequence): only that entry is sent.
     index.files[3].sequence = count as i64 + 1;
     let update = state.take_unpublished(&index);
     assert_eq!(update.len(), 1);
@@ -446,7 +420,6 @@ fn test_index_publication_is_batched_and_incremental() {
     assert_eq!(update[0].1.files.len(), 1);
     assert_eq!(update[0].1.files[0].name, "file4");
 
-    // An empty folder still announces itself once with an empty full `Index`.
     let empty = BepIndex {
         folder: "empty".to_owned(),
         files: Vec::new(),
@@ -466,7 +439,6 @@ fn test_scan_reports_progress_for_keepalives() {
         .unwrap();
     assert!(ticks >= 2, "one tick per entry and per hashed block");
 
-    // A session with a zero keepalive interval is always due for a `Ping`.
     let identity = vita_identity();
     let hello = test_hello();
     let mut sink = |_event: SyncEvent| {};
@@ -476,7 +448,6 @@ fn test_scan_reports_progress_for_keepalives() {
     assert!(ctx.keepalive_due());
 }
 
-/// Wire value of the `type` field (3) of each folder of a `ClusterConfig` payload.
 fn announced_folder_types(payload: &[u8]) -> Vec<(String, u64)> {
     use syncthing_core::proto::{decode_varint, WireIter};
     let mut out = Vec::new();
@@ -524,10 +495,8 @@ fn test_receive_only_folder_applies_remote_changes_but_never_offers_local_ones()
     sync_once(&peer, &storage);
     let received = peer.join();
 
-    // The peer's file was pulled...
     let pulled = storage.resolve_safe_path("saves", "remote.txt");
     assert_eq!(std::fs::read(pulled).unwrap(), b"from the peer");
-    // ...while the local-only file is announced invalid, so the peer never pulls it.
     let published: Vec<(String, bool)> = payloads(&received, BepMessageType::Index)
         .iter()
         .chain(payloads(&received, BepMessageType::IndexUpdate).iter())
@@ -537,7 +506,6 @@ fn test_receive_only_folder_applies_remote_changes_but_never_offers_local_ones()
     assert!(published.contains(&("local.txt".to_owned(), true)));
     assert!(published.contains(&("remote.txt".to_owned(), false)));
     assert!(!published.contains(&("local.txt".to_owned(), false)));
-    // The folder is announced as receive-only.
     let configs = payloads(&received, BepMessageType::ClusterConfig);
     assert_eq!(
         announced_folder_types(configs[0]),
@@ -563,7 +531,6 @@ fn test_revert_request_restores_a_receive_only_folder() {
         conn.wait_for(BepMessageType::ClusterConfig, Duration::from_secs(5))
             .expect("ClusterConfig reply");
         conn.send_index("saves", vec![remote], false);
-        // Serves the initial pull, then the pull that follows the revert.
         conn.serve_until_idle(Duration::from_secs(8));
     });
 
@@ -603,7 +570,6 @@ fn test_revert_request_restores_a_receive_only_folder() {
     wait_event(&|e| matches!(e, SyncEvent::SyncCycleCompleted { .. }));
     assert_eq!(std::fs::read(&slot).unwrap(), b"peer save");
 
-    // Local changes on the Vita, then a revert request.
     std::fs::write(&slot, b"edited on the Vita").unwrap();
     std::fs::write(&added, b"new").unwrap();
     control.request_revert("saves");
@@ -612,7 +578,6 @@ fn test_revert_request_restores_a_receive_only_folder() {
         event,
         SyncEvent::LocalChangesReverted { ref folder, reverted: 2 } if folder == "saves"
     ));
-    // The request was handled once.
     assert!(control.take_revert_requests(|_| true).is_empty());
 
     control.request_stop();

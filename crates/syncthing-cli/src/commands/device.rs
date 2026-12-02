@@ -1,5 +1,3 @@
-//! `device`: adds, lists and removes remote devices.
-
 use std::io;
 use std::path::Path;
 

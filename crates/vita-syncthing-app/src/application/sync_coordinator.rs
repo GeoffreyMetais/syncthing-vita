@@ -1,5 +1,3 @@
-//! Coordinates messages (`WorkerMsg` & `SyncEvent`) from the background BEP thread into `AppState` and `ShareService`.
-
 use std::sync::mpsc::Receiver;
 
 use syncthing_core::{is_local_ip, SyncEvent};
@@ -13,9 +11,6 @@ use crate::infrastructure::{ConfigRepository, WorkerMsg};
 pub struct SyncCoordinator;
 
 impl SyncCoordinator {
-    /// Drains all pending messages from `worker_rx`, updating `AppState` and persisting discovered
-    /// devices/folders via `ShareService`. Returns `true` if at least one message was received
-    /// (the screen must be redrawn).
     pub fn process_worker_messages(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -29,8 +24,6 @@ impl SyncCoordinator {
                 match msg {
                     WorkerMsg::Log(line) => ShareService::log_event(state, repo, &line),
                     WorkerMsg::Progress { pct, status, file } => {
-                        // A background peer retrying its TCP/TLS connection must not regress the
-                        // global progress bar or status once another peer is syncing or connected.
                         if !state.session_connected && !state.initial_sync.is_active() {
                             let should_update = match (state.progress_pct, pct) {
                                 (Some(cur), Some(next)) => next >= cur,
@@ -104,8 +97,6 @@ impl SyncCoordinator {
                 } else {
                     peer_name
                 };
-                // An inbound connection's `peer_addr` carries an ephemeral client port (not the
-                // peer's listening port), so never persist it into `devices.cfg`.
                 let persisted_addr = if !inbound && is_local_ip(peer_addr.ip()) {
                     peer_addr.to_string()
                 } else {
@@ -173,7 +164,6 @@ impl SyncCoordinator {
             SyncEvent::FileUpToDate { name, .. } => {
                 state.files_up_to_date += 1;
                 state.current_file = UiText::Raw(name.clone());
-                // Not logged: one line per file on every connection would flood the log.
                 state.status_line = UiText::FileUpToDate { file: name };
             }
             SyncEvent::BlockDownloaded {
@@ -227,7 +217,6 @@ impl SyncCoordinator {
                 state.transfer_activity += 1;
                 state.bytes_transferred += size as u64;
                 state.current_file = UiText::Raw(name.clone());
-                // Not logged: one line (and one disk write) per 128 KiB block served.
                 state.status_line = UiText::Uploading { file: name };
             }
             SyncEvent::SyncCycleCompleted {
@@ -336,8 +325,6 @@ impl SyncCoordinator {
                 if !state.initial_sync.is_active() {
                     state.sync_in_progress = false;
                 }
-                // The last active peer (connected or in initial sync) left: the app is offline
-                // until a peer loop reconnects (its `Progress` messages are shown again from 0%).
                 let was_connected = state.session_connected;
                 state.connected_peers.end(peer_device_id);
                 state.session_connected = state.connected_peers.is_active();

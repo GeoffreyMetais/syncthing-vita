@@ -1,7 +1,3 @@
-//! Host-observable start-up of the sync worker: shares whose folder is the app's own data are
-//! refused with a log line, and the linked peers are listed (and capped) before any session.
-//! The worker is stopped right after its start-up messages, so no network lookup is made.
-
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
@@ -14,7 +10,6 @@ use common::temp_test_dir;
 
 const WAIT: Duration = Duration::from_secs(30);
 
-/// Receives messages until `stop` says so or the worker ends (its sender is dropped).
 fn drain_until(rx: &Receiver<WorkerMsg>, mut stop: impl FnMut(&WorkerMsg) -> bool) -> Vec<String> {
     let mut logs = Vec::new();
     let deadline = Instant::now() + WAIT;
@@ -54,9 +49,7 @@ fn share(folder_id: &str, target: String) -> ShareConfigEntry {
 fn test_share_of_the_app_data_is_refused_and_others_are_not() {
     let base = temp_test_dir("worker-protected");
     let shares = vec![
-        // The data directory itself: refused, and logged with its folder ID and path.
         share("own", base.clone()),
-        // A folder inside the data directory's sync area: accepted.
         share("ok", format!("{base}/sync/ok")),
     ];
     let (rx, control) = spawn_sync_worker(
@@ -85,7 +78,6 @@ fn test_share_of_the_app_data_is_refused_and_others_are_not() {
         !logs.iter().any(|l| l.contains("Share ok not synchronized")),
         "a folder inside the sync area is not refused"
     );
-    // Even with 0 paired devices, the worker binds the incoming BEP listener and stays reachable.
     assert!(listening, "incoming BEP listener started: {logs:?}");
 }
 

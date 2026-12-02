@@ -1,7 +1,3 @@
-//! Pure-Rust QR code decoder (`quircs`, a port of `quirc`) for greyscale camera frames.
-//! Platform independent: the same code decodes PS Vita camera frames and host test images.
-
-/// Reusable QR decoder: keeps `quircs` working buffers between frames to avoid reallocations.
 pub struct QrDecoder {
     quirc: quircs::Quirc,
 }
@@ -13,8 +9,6 @@ impl QrDecoder {
         }
     }
 
-    /// Returns the text payload of every QR code found in a `width * height` luma image.
-    /// Codes that cannot be extracted or decoded (blur, partial view) are skipped.
     pub fn decode(&mut self, gray: &[u8], width: usize, height: usize) -> Vec<String> {
         if width == 0 || height == 0 || gray.len() < width * height {
             return Vec::new();

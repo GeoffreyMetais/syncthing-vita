@@ -1,7 +1,3 @@
-//! Local Discovery v4 cycle (`discovery::udp::run_discovery_cycle`) against loopback peers: the
-//! announcement is sent to the given address, answers are collected until the listen window
-//! ends, our own announcement is ignored, and an unparsable target is an error.
-
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::thread::{self, JoinHandle};
@@ -10,8 +6,6 @@ use std::time::Duration;
 use syncthing_core::discovery::udp::run_discovery_cycle;
 use syncthing_core::{Announce, DeviceId};
 
-/// A loopback peer: receives one announcement, waits `delay`, then answers with `answer`.
-/// Returns its address and the announcement it received.
 fn spawn_peer(delay: Duration, answer: Announce) -> (SocketAddr, JoinHandle<Vec<u8>>) {
     let sock = UdpSocket::bind("127.0.0.1:0").expect("bind peer");
     sock.set_read_timeout(Some(Duration::from_secs(3)))
@@ -66,7 +60,6 @@ fn an_answer_within_the_window_is_discovered() {
 
 #[test]
 fn an_answer_after_a_read_timeout_is_still_discovered() {
-    // The socket reads with a 180 ms timeout: the answer arrives after the first timeouts.
     let peer = peer_announce(0x63);
     let (addr, received) = spawn_peer(Duration::from_millis(400), peer.clone());
     let result = run_discovery_cycle(

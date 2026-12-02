@@ -1,5 +1,3 @@
-//! `run` options: the configuration overridden by the command-line flags.
-
 use syncthing_cli::cli::RunArgs;
 use syncthing_cli::commands::run::daemon_options;
 use syncthing_cli::config::Config;

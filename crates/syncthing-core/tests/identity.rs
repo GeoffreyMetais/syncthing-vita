@@ -1,5 +1,3 @@
-//! Deterministic ECDSA P-256 X.509 identity generation.
-
 use syncthing_core::DeviceIdentity;
 
 #[test]

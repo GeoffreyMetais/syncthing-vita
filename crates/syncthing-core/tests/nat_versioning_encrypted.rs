@@ -1,9 +1,3 @@
-//! Integration tests for Milestone P2.5:
-//! - Pure-Rust NAT traversal (NAT-PMP RFC 6886 & UPnP IGD SSDP/SOAP codecs + loopback UDP)
-//! - `.stversions` file versioning (`TrashCan`, `Simple` pruning, `.stversions` scan exclusion)
-//! - `FolderType::ReceiveEncrypted` wire encoding/decoding, key derivation, block encryption, and
-//!   outbound local-change guard.
-
 use std::fs;
 use std::net::{Ipv4Addr, UdpSocket};
 use std::thread;
@@ -81,7 +75,6 @@ fn natpmp_wire_codecs_and_loopback_gateway() {
     assert_eq!(decoded_map.external_port, 22001);
     assert_eq!(decoded_map.lifetime_secs, 3600);
 
-    // Live loopback UDP mock NAT-PMP gateway
     let server = UdpSocket::bind("127.0.0.1:0").expect("bind mock gateway");
     server
         .set_read_timeout(Some(Duration::from_secs(2)))
@@ -90,7 +83,6 @@ fn natpmp_wire_codecs_and_loopback_gateway() {
 
     let handle = thread::spawn(move || {
         let mut buf = [0u8; 64];
-        // Request 1: public address
         let (n1, peer1) = server.recv_from(&mut buf).expect("recv req 1");
         assert_eq!(&buf[..n1], &[0, 0]);
         let mut r1 = [0u8; 12];
@@ -100,7 +92,6 @@ fn natpmp_wire_codecs_and_loopback_gateway() {
         r1[8..12].copy_from_slice(&[198, 51, 100, 99]);
         server.send_to(&r1, peer1).expect("send resp 1");
 
-        // Request 2: TCP mapping
         let (n2, peer2) = server.recv_from(&mut buf).expect("recv req 2");
         assert_eq!(n2, 12);
         assert_eq!(buf[1], 2);
@@ -203,7 +194,6 @@ fn file_versioning_trashcan_simple_pruning_and_scan_exclusion() {
     fs::create_dir_all(&db_root).unwrap();
     fs::create_dir_all(&folder_root).unwrap();
 
-    // 1. TrashCan archives both on overwrite (commit_download) and remote deletion (plan_pull).
     let mut storage = FsSyncStorage::new(&db_root);
     storage.set_folder_path("ver-trash", &folder_root);
     storage.set_folder_versioning("ver-trash", FileVersioning::TrashCan { cleanout_days: 0 });
@@ -229,12 +219,10 @@ fn file_versioning_trashcan_simple_pruning_and_scan_exclusion() {
         b"old-save-v1"
     );
 
-    // Remote deletion moves current version to .stversions too.
     let own_id = DeviceId([1u8; 32]);
     let (local_idx, _) = storage
         .build_local_index("ver-trash", own_id, &[])
         .expect("build index");
-    // Ensure `.stversions` is never indexed and IgnoreMatcher excludes it.
     assert!(is_internal_name(".stversions"));
     assert!(!is_syncable_name(".stversions/saves/slot1.bin"));
     assert!(IgnoreMatcher::empty().is_ignored(".stversions/saves/slot1.bin"));
@@ -272,7 +260,6 @@ fn file_versioning_trashcan_simple_pruning_and_scan_exclusion() {
         b"new-save-v2"
     );
 
-    // 2. Simple versioning archives with `~YYYYMMDD-HHMMSS` and prunes oldest beyond `keep = 2`.
     let simple_root = base.join("simple");
     fs::create_dir_all(&simple_root).unwrap();
     let f = simple_root.join("note.txt");
@@ -334,7 +321,6 @@ fn receive_encrypted_wire_crypto_and_outbound_guard() {
     assert_eq!(decoded.folders.len(), 1);
     assert_eq!(decoded.folders[0].folder_type, FolderType::ReceiveEncrypted);
 
-    // Direct encode() also preserves FolderType::ReceiveEncrypted
     let direct_bytes = BepClusterConfig {
         folders: vec![folder],
         secondary: false,
@@ -347,7 +333,6 @@ fn receive_encrypted_wire_crypto_and_outbound_guard() {
         FolderType::ReceiveEncrypted
     );
 
-    // Storage helper & key derivation + XChaCha20-Poly1305 round-trip
     let base = temp_dir("enc_storage");
     let mut storage = FsSyncStorage::new(&base);
     storage.set_folder_type("enc-folder", FolderType::ReceiveEncrypted);
@@ -377,7 +362,6 @@ fn receive_encrypted_wire_crypto_and_outbound_guard() {
     assert_eq!(opened, plaintext);
     assert!(decrypt_block(&key_other, &sealed).is_err());
 
-    // Guard behavior: local changes in ReceiveEncrypted are masked `invalid` before outbound send.
     let local_index = BepIndex {
         folder: "enc-folder".to_owned(),
         files: vec![BepFileInfo {

@@ -1,24 +1,14 @@
-//! Errors of configuration edits and validation.
-
 use std::fmt;
 use std::io;
 
-/// A rejected configuration edit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigError {
-    /// The text is not a full device ID (`detail` holds the input and the reason).
     InvalidDeviceId(String),
-    /// A device with this ID is already configured.
     DeviceExists(String),
-    /// No device with this ID is configured.
     UnknownDevice(String),
-    /// A folder with this ID already exists.
     FolderExists(String),
-    /// No folder with this ID is configured.
     UnknownFolder(String),
-    /// The value is not valid for the option or field `key`.
     InvalidValue { key: String, value: String },
-    /// No option with this name exists.
     UnknownKey(String),
 }
 

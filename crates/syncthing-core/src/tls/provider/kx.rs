@@ -1,5 +1,3 @@
-//! Key exchange groups (X25519, secp256r1, secp384r1) for `rustls`.
-
 use rustls::crypto::{ActiveKeyExchange, SharedSecret, SupportedKxGroup};
 use rustls::{Error, NamedGroup, PeerMisbehaved};
 

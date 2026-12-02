@@ -1,6 +1,3 @@
-//! Block layout of local files, delta comparison against a peer's blocks, block reads served
-//! to peers and the folder path helpers.
-
 mod common;
 
 use std::fs::{self, File};
@@ -15,14 +12,12 @@ fn sha(data: &[u8]) -> Vec<u8> {
     Sha256::digest(data).to_vec()
 }
 
-/// Deterministic, non-repeating-at-block-size content.
 fn pattern(len: usize, seed: u8) -> Vec<u8> {
     (0..len)
         .map(|i| ((i / 7) as u8).wrapping_mul(31).wrapping_add(seed))
         .collect()
 }
 
-/// The block list a peer would announce for `data` (128 KiB blocks, one empty block if empty).
 fn expected_blocks(data: &[u8]) -> Vec<BepBlockInfo> {
     if data.is_empty() {
         return vec![BepBlockInfo {
@@ -101,20 +96,17 @@ fn test_delta_reuses_unchanged_blocks() {
     write(&root, "save.bin", &data);
     let remote = remote_of("save.bin", &data);
 
-    // Identical content: nothing to download.
     assert!(storage
         .find_outdated_blocks("f", &remote)
         .unwrap()
         .is_empty());
 
-    // Only the middle block changed on disk: only that block is outdated.
     let mut changed = data.clone();
     changed[BEP_BLOCK_SIZE + 5] ^= 0xff;
     write(&root, "save.bin", &changed);
     let outdated = storage.find_outdated_blocks("f", &remote).unwrap();
     assert_eq!(outdated, vec![remote.blocks[1].clone()]);
 
-    // The peer changed only its last block: only that block is outdated.
     write(&root, "save.bin", &data);
     let mut newer = remote.clone();
     newer.blocks[2].hash = sha(b"something else");
@@ -123,7 +115,6 @@ fn test_delta_reuses_unchanged_blocks() {
         vec![newer.blocks[2].clone()]
     );
 
-    // A local file cut short: the blocks it no longer covers are outdated.
     write(&root, "save.bin", &data[..BEP_BLOCK_SIZE + 10]);
     let outdated = storage.find_outdated_blocks("f", &remote).unwrap();
     assert_eq!(
@@ -131,7 +122,6 @@ fn test_delta_reuses_unchanged_blocks() {
         vec![remote.blocks[1].clone(), remote.blocks[2].clone()]
     );
 
-    // No local file: every block is needed.
     let _ = fs::remove_file(root.join("save.bin"));
     assert_eq!(
         storage.find_outdated_blocks("f", &remote).unwrap(),
@@ -140,7 +130,6 @@ fn test_delta_reuses_unchanged_blocks() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A block larger than the 128 KiB reading buffer is hashed in full, not truncated or panicking.
 #[test]
 fn test_delta_handles_blocks_larger_than_the_read_buffer() {
     let dir = common::fresh_temp_dir("delta_big_block");
@@ -170,7 +159,6 @@ fn test_delta_handles_blocks_larger_than_the_read_buffer() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A block of exactly the BEP maximum size is accepted; one byte more is refused.
 #[test]
 fn test_block_size_limit_is_inclusive() {
     let dir = common::fresh_temp_dir("delta_max_block");
@@ -193,7 +181,6 @@ fn test_block_size_limit_is_inclusive() {
         }],
         ..Default::default()
     };
-    // No local file: the announced blocks are returned without reading anything.
     let outdated = storage.find_outdated_blocks("f", &at_limit).unwrap();
     assert_eq!(outdated, at_limit.blocks);
 
@@ -211,14 +198,12 @@ fn test_block_size_limit_is_inclusive() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// Reads of a block for a peer return exactly the requested bytes, the maximum size included.
 #[test]
 fn test_read_block_for_peer_returns_the_requested_range() {
     let dir = common::fresh_temp_dir("read_block_peer");
     let storage = FsSyncStorage::new(&dir);
     let root = storage.folder_root("f");
     fs::create_dir_all(&root).unwrap();
-    // A sparse file of exactly the maximum block size, with a marker inside.
     let mut file = File::create(root.join("big.bin")).unwrap();
     file.set_len(BEP_MAX_BLOCK_SIZE as u64).unwrap();
     file.seek(SeekFrom::Start(1000)).unwrap();
@@ -262,7 +247,6 @@ fn test_folder_root_keeps_only_safe_id_characters() {
         .starts_with(".syncthing_db_a-b_cde_"));
 }
 
-/// An empty file has one zero-length block; it is a valid block, not an out-of-bounds one.
 #[test]
 fn test_zero_length_block_of_an_empty_file_is_accepted() {
     let dir = common::fresh_temp_dir("delta_empty_block");
@@ -333,7 +317,6 @@ fn test_a_block_hash_that_is_not_a_sha256_is_rejected_even_for_identical_content
         vec![0; 33],
     ] {
         let mut remote = remote_of("save.bin", &data);
-        // Truncated, empty or oversized: the local block can never be verified against it.
         remote.blocks[0].hash = bad_hash.clone();
         let err = storage
             .find_outdated_blocks("f", &remote)

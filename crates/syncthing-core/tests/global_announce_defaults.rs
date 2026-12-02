@@ -1,6 +1,3 @@
-//! Global Discovery announcement timings when the server sends no `Reannounce-After` or
-//! `Retry-After` header: the documented defaults, checked against literal durations.
-
 mod common;
 
 use std::time::Duration;
@@ -13,7 +10,6 @@ use syncthing_core::{HttpsClient, HttpsServer};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Announces to a local pinned server answering `status` with no timing header.
 fn announce_against(seed: u8, status: &'static str) -> AnnounceOutcome {
     let server = spawn_tls_server(test_identity(seed), b"http/1.1", true, move |stream| {
         try_read_http_request(stream).expect("announcement");

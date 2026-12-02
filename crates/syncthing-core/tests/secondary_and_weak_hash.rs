@@ -1,13 +1,3 @@
-//! Tests for Milestone P2.3:
-//! - Rolling Adler-32 `weak_hash` (`a = 0, b = 0` initial state) matching fresh computation at
-//!   every byte offset across a buffer.
-//! - `BepBlockInfo` (field 4) and `BepRequest` (field 8) `weak_hash` Protobuf roundtrips.
-//! - Shifted-block reuse during delta sync (prepending bytes shifts every 128 KiB block boundary,
-//!   yet the receiver reuses local blocks via `weak_hash` + SHA-256 verification without
-//!   re-downloading the shifted blocks over the network).
-//! - Inbound secondary `1+2` connection attachment via `SecondaryInbox` (peer dials primary +
-//!   2 secondaries; acceptor promotes both secondaries so `active_connections == 3` and syncs).
-
 mod common;
 
 use std::fs;
@@ -109,7 +99,6 @@ fn test_bep_block_info_and_request_weak_hash_protobuf_roundtrip() {
     let decoded_req = BepRequest::decode(&encoded).expect("decode BepRequest");
     assert_eq!(decoded_req, req);
 
-    // When weak_hash == 0 it is omitted on the wire.
     let mut zero_req = req.clone();
     zero_req.weak_hash = 0;
     let zero_encoded = zero_req.encode();
@@ -130,7 +119,6 @@ fn test_shifted_block_reuse_downloads_fewer_blocks_on_prepend() {
     fs::create_dir_all(&root_a).unwrap();
     fs::create_dir_all(&root_b).unwrap();
 
-    // 300 KiB deterministic non-repeating payload (3 blocks of 128 KiB, 128 KiB, 44 KiB).
     let base_len = 300 * 1024;
     let mut original = Vec::with_capacity(base_len);
     for i in 0..base_len {
@@ -158,8 +146,6 @@ fn test_shifted_block_reuse_downloads_fewer_blocks_on_prepend() {
         ..Default::default()
     });
 
-    // Helper: runs one A (listener) -> B (dialer) single-cycle sync and returns B's downloaded
-    // block count.
     let run_sync_a_to_b = || -> usize {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
@@ -223,13 +209,11 @@ fn test_shifted_block_reuse_downloads_fewer_blocks_on_prepend() {
         count
     };
 
-    // Phase 1: create original 300 KiB file on A and sync it cleanly to B.
     fs::write(root_a.join("big.bin"), &original).unwrap();
     let initial_blocks = run_sync_a_to_b();
     assert_eq!(initial_blocks, 3);
     assert_eq!(fs::read(root_b.join("big.bin")).unwrap(), original);
 
-    // Phase 2: prepend 17 bytes on A (shifting every 128 KiB block boundary!), then sync A -> B.
     let prefix = b"PREPENDED_17BYTES";
     assert_eq!(prefix.len(), 17);
     let mut shifted = Vec::with_capacity(prefix.len() + original.len());
@@ -242,7 +226,6 @@ fn test_shifted_block_reuse_downloads_fewer_blocks_on_prepend() {
 
     let blocks_fetched = run_sync_a_to_b();
 
-    // Exact byte-for-byte file content on B.
     let synced_bytes = fs::read(root_b.join("big.bin")).unwrap();
     assert_eq!(
         Sha256::digest(&synced_bytes).as_slice(),
@@ -250,8 +233,6 @@ fn test_shifted_block_reuse_downloads_fewer_blocks_on_prepend() {
         "synced file must match shifted source byte-for-byte"
     );
 
-    // Block 0 (first 128 KiB with prepended 17 bytes) had to be downloaded;
-    // Block 1 (128 KiB, shifted from 128 KiB - 17 in original) and Block 2 (tail) were reused locally!
     assert!(
         blocks_fetched < total_blocks,
         "expected fewer than {total_blocks} blocks downloaded via shifted weak_hash reuse, got {blocks_fetched}"
@@ -393,7 +374,6 @@ fn test_inbound_secondary_1_plus_2_attachment_and_sync() {
         .unwrap()
     });
 
-    // Wait for both file sync and 1+2 attachment (active_connections == 3) on the server side.
     let deadline = Instant::now() + Duration::from_secs(10);
     let mut saw_three = false;
     let mut synced_file = false;

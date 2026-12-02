@@ -1,6 +1,3 @@
-//! Pull planning against a peer's index: which version relation (newer, covered, concurrent)
-//! leads to a download, a conflict copy, a deletion, a directory creation or nothing.
-
 mod common;
 
 use std::fs::{self, File};
@@ -24,7 +21,6 @@ fn c(id: u64, value: u64) -> BepVersionCounter {
     }
 }
 
-/// Another device's counter, never the Vita's own.
 fn peer(value: u64) -> BepVersionCounter {
     c(0x9A7C, value)
 }
@@ -100,7 +96,6 @@ fn setup(tag: &str) -> (PathBuf, FsSyncStorage, PathBuf) {
     (dir, storage, root)
 }
 
-/// The Vita's current version vector of `name` (scans the folder first).
 fn local_versions(storage: &FsSyncStorage, name: &str) -> Vec<BepVersionCounter> {
     let (index, _) = storage.build_local_index("f", OWN, &[]).unwrap();
     index
@@ -149,7 +144,6 @@ fn test_remote_version_covered_by_local_is_ignored() {
     let (dir, storage, root) = setup("pull_covered");
     fs::write(root.join("o.txt"), b"data").unwrap();
     local_versions(&storage, "o.txt");
-    // The peer only knows an old version of the Vita's own counter: nothing to do.
     let remote = remote_file("o.txt", vec![c(OWN_SHORT, 1)], 1, b"other");
     let plan = storage.plan_pull("f", OWN, &[remote]).unwrap();
     assert!(plan.downloads.is_empty() && plan.up_to_date.is_empty() && plan.applied.is_empty());
@@ -162,7 +156,6 @@ fn test_own_short_id_matches_the_test_device() {
     assert_eq!(short_device_id(OWN), OWN_SHORT);
 }
 
-/// Concurrent versions: a newer remote file wins, and the local file is kept as a conflict copy.
 #[test]
 fn test_concurrent_newer_remote_wins_and_local_copy_is_kept() {
     let (dir, storage, root) = setup("pull_conflict_remote");
@@ -188,8 +181,6 @@ fn test_concurrent_newer_remote_wins_and_local_copy_is_kept() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// Concurrent versions with an older or equally old remote file: the local file wins, nothing
-/// is downloaded and nothing is renamed.
 #[test]
 fn test_concurrent_older_or_equal_remote_loses() {
     let (dir, storage, root) = setup("pull_conflict_local");
@@ -209,11 +200,9 @@ fn test_concurrent_older_or_equal_remote_loses() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A deletion always loses against a concurrent live file, whatever the timestamps.
 #[test]
 fn test_concurrent_live_remote_beats_a_local_tombstone_even_if_older() {
     let (dir, storage, root) = setup("pull_tomb_vs_live");
-    // A second file keeps the folder non-empty (an empty root is never read as deletions).
     fs::write(root.join("other.txt"), b"x").unwrap();
     fs::write(root.join("t.txt"), b"bye").unwrap();
     set_mtime(&root.join("t.txt"), T);
@@ -242,8 +231,6 @@ fn test_concurrent_remote_deletion_loses_against_a_local_file() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A newer remote file over a local directory of the same name: the directory is not renamed
-/// as a conflict copy, the remote file is pulled.
 #[test]
 fn test_concurrent_file_over_local_directory_keeps_the_directory() {
     let (dir, storage, root) = setup("pull_dir_conflict");
@@ -262,7 +249,6 @@ fn test_concurrent_file_over_local_directory_keeps_the_directory() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A concurrent version with the same content is merged, never downloaded.
 #[test]
 fn test_same_content_with_another_version_is_merged_and_up_to_date() {
     let (dir, storage, root) = setup("pull_same_content");
@@ -278,8 +264,6 @@ fn test_same_content_with_another_version_is_merged_and_up_to_date() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A local file with the right blocks but trailing data is downloaded again (fixed in the temp
-/// file); a file of the right length with other content is downloaded too.
 #[test]
 fn test_local_file_is_only_up_to_date_when_blocks_and_length_match() {
     let (dir, storage, root) = setup("pull_length");
@@ -299,8 +283,6 @@ fn test_local_file_is_only_up_to_date_when_blocks_and_length_match() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A concurrent remote deletion that is newer than the local live file still loses: a deletion
-/// only wins against a deletion.
 #[test]
 fn test_newer_concurrent_remote_deletion_still_loses_against_a_local_file() {
     let (dir, storage, root) = setup("pull_live_vs_newer_tomb");
@@ -317,8 +299,6 @@ fn test_newer_concurrent_remote_deletion_still_loses_against_a_local_file() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// The same bytes split into other blocks by the peer: the block descriptions differ, but the
-/// local data matches them, so the file is up to date without a download.
 #[test]
 fn test_same_bytes_with_another_block_layout_are_up_to_date() {
     let (dir, storage, root) = setup("pull_other_layout");

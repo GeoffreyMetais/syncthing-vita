@@ -1,13 +1,3 @@
-//! The sync daemon: accepts connections, dials the configured devices, announces itself on
-//! the LAN and on Global Discovery, and stays reachable through a relay.
-//!
-//! - [`context`] — shared state; [`sessions`] — one session per device over any link
-//! - [`listener`] — incoming TCP; [`dialer`] — outgoing (direct, then relays)
-//! - [`lan`] — Local Discovery; [`global`] — Global Discovery announcements; [`relay`]
-//! - [`events`] — session events to log lines; [`activity`] — `--exit-when-synced`
-//! - [`reports`] — what was already logged once (bounded); [`connection_slots`] — connections
-//!   not authenticated yet (bounded); [`timing`] — timings and limits
-
 pub mod activity;
 pub mod connection_slots;
 pub mod context;
@@ -35,10 +25,8 @@ use context::{DaemonContext, DaemonOptions};
 use log::log;
 use timing::{STOP_CHECK_STEP, SYNCED_QUIET_PERIOD};
 
-/// Longest wait for the threads to end once a stop is requested.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 
-/// When `run` ends on its own (besides Ctrl-C).
 #[derive(Debug, Clone, Default)]
 pub struct ExitPolicy {
     pub after: Option<Duration>,
@@ -52,7 +40,6 @@ fn spawn(name: &str, handles: &mut Vec<JoinHandle<()>>, f: impl FnOnce() + Send 
     }
 }
 
-/// Devices that must be in sync for `--exit-when-synced`: those sharing an active folder.
 fn devices_to_sync(config: &Config) -> Vec<DeviceId> {
     let mut devices: Vec<DeviceId> = Vec::new();
     for folder in config.folders.iter().filter(|f| !f.paused) {
@@ -65,7 +52,6 @@ fn devices_to_sync(config: &Config) -> Vec<DeviceId> {
     devices
 }
 
-/// Runs the daemon until Ctrl-C or the exit policy says so.
 pub fn run_daemon(
     home: &Path,
     config: &Config,

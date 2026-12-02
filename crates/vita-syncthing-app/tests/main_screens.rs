@@ -1,6 +1,3 @@
-//! Main screens (sidebar, hint bar, `Overview`, `Files`, `Settings`): input is resolved from
-//! the elements each screen declares while drawing, in every language.
-
 mod common;
 
 use common::{draw, press, rect_of, tap, tap_action, tap_rect, temp_test_dir};
@@ -24,7 +21,6 @@ const LANGUAGES: [Language; 5] = [
     Language::Italian,
 ];
 
-/// State with one share linked to `PEER` and a few folders to browse.
 fn setup(name: &str) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     for sub in ["alpha", "beta", "gamma"] {
@@ -89,18 +85,15 @@ fn test_sidebar_tabs_and_transfer_card() {
         UiAction::SwitchTab(ActiveTab::FolderPicker),
     );
     assert_eq!(state.active_tab, ActiveTab::FolderPicker);
-    // The `Files` tab opens on the share-creation browser.
     assert_eq!(state.picker.mode, PickerMode::CreateNewShare);
 
     tap_action(&mut state, &repo, UiAction::SwitchTab(ActiveTab::Dashboard));
-    // The sidebar transfer card is the first `StartSync` element, the button the last.
     let card = rect_of(&mut state, UiAction::StartSync);
     assert_eq!(tap_rect(&mut state, &repo, card), UserCommand::StartSync);
     assert_eq!(
         tap_action(&mut state, &repo, UiAction::StartSync),
         UserCommand::StartSync
     );
-    // No second sync is started while one is running (downloading or uploading).
     state.sync_in_progress = true;
     draw(&mut state);
     assert!(
@@ -144,7 +137,6 @@ fn test_sidebar_tabs_and_transfer_card() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Draws the frame and tells whether the transfer card's progress bar (its track) is drawn.
 fn transfer_bar_drawn(state: &mut AppState, card: Rect) -> bool {
     let mut gfx = Gfx::new();
     draw_frame(&mut gfx, state);
@@ -153,7 +145,6 @@ fn transfer_bar_drawn(state: &mut AppState, card: Rect) -> bool {
     })
 }
 
-/// Draws the frame and tells whether the transfer card's `Sync now` button is drawn.
 fn sync_button_is_drawn(state: &mut AppState, card: Rect) -> bool {
     let mut gfx = Gfx::new();
     draw_frame(&mut gfx, state);
@@ -166,14 +157,11 @@ fn sync_button_is_drawn(state: &mut AppState, card: Rect) -> bool {
 fn test_transfer_card_progress_bar_only_while_transferring() {
     let (dir, _repo, mut state) = setup("screens-transfer-bar");
     let card = rect_of(&mut state, UiAction::StartSync);
-    // Idle (no connected session) and Ready (connected, up to date): no bar.
     assert!(!transfer_bar_drawn(&mut state, card));
     state.session_connected = true;
     assert!(!transfer_bar_drawn(&mut state, card));
-    // Uploading: indeterminate bar.
     state.uploading = true;
     assert!(transfer_bar_drawn(&mut state, card));
-    // Downloading: determinate bar, even at 0 %.
     state.uploading = false;
     state.sync_in_progress = true;
     state.progress_pct = Some(0);
@@ -187,15 +175,12 @@ fn test_transfer_card_sync_button_states() {
     let card = rect_of(&mut state, UiAction::StartSync);
     for language in LANGUAGES {
         state.language = language;
-        // Idle (no session): `Sync now` button is drawn and touching it syncs.
         assert!(sync_button_is_drawn(&mut state, card), "{language:?}");
     }
     assert_eq!(tap_rect(&mut state, &repo, card), UserCommand::StartSync);
-    // Ready (connected, up to date): `Sync now` button stays visible and clickable.
     state.session_connected = true;
     assert!(sync_button_is_drawn(&mut state, card));
     assert_eq!(tap_rect(&mut state, &repo, card), UserCommand::StartSync);
-    // Transfers: `Sync now` button is hidden and card is non-clickable.
     state.uploading = true;
     assert!(!sync_button_is_drawn(&mut state, card));
     assert_eq!(tap_rect(&mut state, &repo, card), UserCommand::None);
@@ -209,7 +194,6 @@ fn test_transfer_card_sync_button_states() {
 #[test]
 fn test_overview_card_buttons_and_hints() {
     let (dir, repo, mut state) = setup("screens-overview");
-    // Touching the device card shows the ID.
     let card = rect_of(&mut state, UiAction::ShowDeviceId);
     tap(
         &mut state,
@@ -220,7 +204,6 @@ fn test_overview_card_buttons_and_hints() {
     assert_eq!(state.modal, ModalDialog::ShowDeviceId);
     state.modal = ModalDialog::None;
 
-    // The share list is on the `Overview`: `Square` asks to delete the selected share.
     let share_card = rect_of(&mut state, UiAction::SelectShare(0));
     assert!(share_card.y >= card.y + card.h);
     press(&mut state, &repo, BTN_SQUARE);
@@ -230,7 +213,6 @@ fn test_overview_card_buttons_and_hints() {
     );
     state.modal = ModalDialog::None;
 
-    // `Triangle` and its hint both open the share creation dialog.
     press(&mut state, &repo, BTN_TRIANGLE);
     assert_eq!(state.modal, ModalDialog::CreateShare { selected_idx: 0 });
     state.modal = ModalDialog::None;
@@ -238,7 +220,6 @@ fn test_overview_card_buttons_and_hints() {
     assert_eq!(state.modal, ModalDialog::CreateShare { selected_idx: 0 });
     state.modal = ModalDialog::None;
 
-    // `START` and its hint both ask for confirmation before quitting.
     press(&mut state, &repo, BTN_START);
     assert_eq!(state.modal, ModalDialog::ConfirmQuit);
     state.modal = ModalDialog::None;
@@ -262,14 +243,11 @@ fn test_files_row_selects_and_open_chip_enters_the_folder() {
         .position(|item| item.path.ends_with("/alpha"))
         .expect("alpha is listed");
 
-    // The `Open` chip enters the folder...
     tap_action(&mut state, &repo, UiAction::PickerOpen(alpha));
     assert!(state.picker.current_dir.ends_with("/alpha"));
-    // ...the `Up` button and its hint go back...
     tap_action(&mut state, &repo, UiAction::PickerUp);
     assert_eq!(state.picker.current_dir, dir);
 
-    // ...and the rest of the row chooses the folder (here: starts sharing it).
     let row = rect_of(&mut state, UiAction::PickerSelect(alpha));
     tap(
         &mut state,
@@ -282,7 +260,6 @@ fn test_files_row_selects_and_open_chip_enters_the_folder() {
         .iter()
         .any(|share| share.target_path.ends_with("/alpha")));
 
-    // A folder that is already shared declares no `Open` chip.
     state.modal = ModalDialog::None;
     tap_action(
         &mut state,
@@ -330,7 +307,6 @@ fn test_settings_devices_card_is_separate_from_theme_card() {
     tap_action(&mut state, &repo, UiAction::SwitchTab(ActiveTab::Settings));
     draw(&mut state);
 
-    // The Display & Theme card hotspot must not contain the AddDevice or ShowDeviceId buttons.
     let theme_card = state
         .hit_map
         .hotspots()
@@ -361,7 +337,6 @@ fn test_settings_devices_card_is_separate_from_theme_card() {
         "QR / ID button should be outside the Colour Theme card"
     );
 
-    // D-pad Down from Display reaches the Devices card; col 0 is QR / ID, Right moves to Add device.
     state.nav.focus = NavFocus::Content;
     press(&mut state, &repo, BTN_DOWN);
     assert!(state.is_settings_row_focused(SETTINGS_ROW_DEVICES));

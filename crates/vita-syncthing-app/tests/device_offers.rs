@@ -1,6 +1,3 @@
-//! Integration tests for incoming unknown-device offers (`DeviceOfferService`, `ModalInput`,
-//! `ignored_devices.cfg` persistence, `SyncCoordinator` routing, and 5-language modal rendering).
-
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::mpsc;
 
@@ -38,7 +35,6 @@ fn test_receive_prompt_and_accept_via_gamepad() {
     assert_eq!(state.device_offers[0].address, "192.168.1.42");
     assert!(!state.device_offers[0].via_relay);
 
-    // Duplicate receive updates address without adding a second entry.
     DeviceOfferService::receive(&mut state, &repo, peer, "192.168.1.99", false);
     assert_eq!(state.device_offers.len(), 1);
     assert_eq!(state.device_offers[0].address, "192.168.1.99");
@@ -63,13 +59,11 @@ fn test_receive_prompt_and_accept_via_gamepad() {
         Some(UiText::DeviceOfferAccepted { .. })
     ));
 
-    // Persisted in devices.cfg.
     let saved = repo.load_devices();
     assert_eq!(saved.len(), 1);
     assert_eq!(saved[0].device_id, peer);
     assert_eq!(saved[0].address, "dynamic");
 
-    // Re-receiving an already-approved device is ignored.
     DeviceOfferService::receive(&mut state, &repo, peer, "192.168.1.99", false);
     assert!(state.device_offers.is_empty());
 }
@@ -98,17 +92,14 @@ fn test_decline_persists_ignored_device_and_clear_declined_resets_it() {
         Some(UiText::DeviceOfferDeclined { .. })
     ));
 
-    // Re-receiving the declined device is suppressed.
     DeviceOfferService::receive(&mut state, &repo, peer, "192.168.1.10", false);
     assert!(state.device_offers.is_empty());
 
-    // Clearing declined offers in Settings clears ignored_devices too.
     let cleared = FolderOfferService::clear_declined(&mut state, &repo);
     assert_eq!(cleared, 1);
     assert!(state.ignored_devices.is_empty());
     assert!(repo.load_ignored_devices().is_empty());
 
-    // Now the device can be offered again.
     DeviceOfferService::receive(&mut state, &repo, peer, "192.168.1.10", false);
     assert_eq!(state.device_offers.len(), 1);
 }
@@ -175,7 +166,6 @@ fn test_sync_coordinator_routes_device_offered_and_preserves_addr_on_inbound_con
     ));
     assert_eq!(state.device_offers.len(), 1);
     assert_eq!(state.device_offers[0].device_id, unknown_peer);
-    // Ephemeral inbound source port 54321 must NOT overwrite configured 192.168.1.20:22000.
     assert_eq!(state.devices[0].address, "192.168.1.20:22000");
 }
 

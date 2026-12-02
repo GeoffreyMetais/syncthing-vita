@@ -15,7 +15,8 @@ This document provides essential architectural context, build workflows, and **r
 
 ## 1. Language & Code Quality Rules
 
-- **English Only**: All source code comments, docstrings, UI labels, log messages, commit messages, and documentation **must be written in English**.
+- **No Comments**: Do **not** add any comments (`//`, `///`, `//!`, `/* ... */`) in Rust source or test files (`crates/**/*.rs`). Keep code self-explanatory through clear naming and structure.
+- **English Only**: All UI labels, log messages, commit messages, and documentation **must be written in English**.
 - **Zero Warnings**: Both host tests (`cargo test --workspace`) and the PS Vita release build (`just vpk`) must compile with **zero compiler warnings**. Use `#[cfg(target_os = "vita")]` and `#[cfg(not(target_os = "vita"))]` cleanly so host and Vita targets both stay warning-free.
 - **Full Quality Pass Before Merging / PRs**: A complete quality pass always includes `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets`, **`cargo audit`** (0 vulnerabilities), `RUSTFLAGS="-D warnings" cargo test --workspace`, `just vpk` + ELF symbol audit, and the **E2E validation suite** (`./.agents/skills/syncthing-e2e-validation/scripts/validate.sh`).
 - **Visual Changes Are Checked in the Emulator**: any change that alters what is drawn (layout, labels, translations, colours, icons, new screen or modal) must be (1) run in Vita3K, (2) captured with screenshots of every affected screen / state, and (3) shown with those screenshots in the PR description. Host tests passing is not enough. See §6 *Screenshots for Visual Changes*.

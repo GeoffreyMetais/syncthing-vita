@@ -1,6 +1,3 @@
-//! `Settings` page controller: D-pad focus over the cards (display, devices, language, declined
-//! folders, log) and their buttons, and the persisted choices (theme, language, declined folders).
-
 mod common;
 
 use common::{press, temp_test_dir};
@@ -14,7 +11,6 @@ use vita_syncthing_app::infrastructure::{
     ConfigRepository, BTN_CROSS, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP,
 };
 
-/// State on the `Settings` page with its content focused.
 fn setup(name: &str) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);
@@ -60,11 +56,9 @@ fn test_moving_to_another_card_resets_the_button_column() {
     press(&mut state, &repo, BTN_DOWN);
     press(&mut state, &repo, BTN_RIGHT);
     assert_eq!(state.nav.col, 1);
-    // Up to the display card (one button): its column is the first one.
     press(&mut state, &repo, BTN_UP);
     assert!(state.is_settings_row_focused(SETTINGS_ROW_DISPLAY));
     assert_eq!(state.nav.col, 0);
-    // Down to the devices card: Down always enters the first button.
     press(&mut state, &repo, BTN_RIGHT);
     press(&mut state, &repo, BTN_DOWN);
     press(&mut state, &repo, BTN_DOWN);
@@ -77,7 +71,6 @@ fn test_moving_to_another_card_resets_the_button_column() {
 fn test_devices_card_buttons_move_left_and_right_then_leave_to_sidebar() {
     let (dir, repo, mut state) = setup("settings-devices-row");
     press(&mut state, &repo, BTN_DOWN);
-    // QR / ID (col 0) then + Add Device (col 1); Right stops on the last button.
     press(&mut state, &repo, BTN_RIGHT);
     press(&mut state, &repo, BTN_RIGHT);
     assert_eq!(state.nav.col, 1);
@@ -125,7 +118,6 @@ fn test_cross_on_language_card_cycles_and_persists_the_language() {
     for _ in 0..SETTINGS_ROW_LANGUAGE {
         press(&mut state, &repo, BTN_DOWN);
     }
-    // System (Español) -> English
     press(&mut state, &repo, BTN_CROSS);
     assert_eq!(state.language, Language::English);
     assert_eq!(

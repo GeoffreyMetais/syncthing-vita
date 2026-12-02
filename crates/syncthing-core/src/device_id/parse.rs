@@ -1,25 +1,15 @@
-//! Parsing of user-entered Syncthing Device IDs (on-screen keyboard / manual pairing).
-
 use std::fmt;
 
 use super::base32::{base32_decode_prefix, luhn_mod32_check_char, BASE32_ALPHABET};
 use super::{DeviceId, SHORT_ID_SENTINEL};
 
-/// Why a user-entered Device ID was rejected. `Display` gives an English message; apps can
-/// match on the variants to show a translated one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeviceIdParseError {
-    /// Nothing was entered.
     Empty,
-    /// A character outside Base32 (`A-Z`, `2-7`, plus the `0`/`1`/`8` look-alikes).
     InvalidChar(char),
-    /// Fewer than 4 Base32 characters.
     TooShort,
-    /// More than 56 characters (the length entered).
     TooLong(usize),
-    /// Luhn check character mismatch in the group pair starting at `first_group` (1-based).
     ChecksumMismatch { first_group: usize },
-    /// The Base32 payload could not be decoded.
     DecodeFailed,
 }
 
@@ -47,11 +37,6 @@ impl fmt::Display for DeviceIdParseError {
 impl std::error::Error for DeviceIdParseError {}
 
 impl DeviceId {
-    /// Parses a user-entered Syncthing Device ID:
-    /// - Full 56-character Syncthing ID (with or without hyphens, validated via Luhn mod 32)
-    /// - Full 52-character raw Base32 ID (without Luhn check characters)
-    /// - Full 64-character hexadecimal ID
-    /// - Shortened Syncthing ID prefix (`4..51` Base32 characters, e.g. 7-character Short ID `MFZWI3D`)
     pub fn parse_user_id(input: &str) -> Result<Self, DeviceIdParseError> {
         let trimmed = input.trim();
         if trimmed.is_empty() {
@@ -109,7 +94,6 @@ impl DeviceId {
             return Ok(DeviceId(raw));
         }
 
-        // Shortened Device ID prefix (4..55 chars, e.g. 7-char Short ID)
         let capped_len = len.min(37);
         let mut data_chars = Vec::with_capacity(35);
         for (group_idx, chunk) in clean[..capped_len].chunks(14).enumerate() {

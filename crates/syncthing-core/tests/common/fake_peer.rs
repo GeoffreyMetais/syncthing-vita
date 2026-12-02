@@ -1,6 +1,3 @@
-//! Scriptable fake Syncthing peer: a local TLS 1.3 + BEP/1.0 server driven by a test closure,
-//! used to exercise `syncthing_core::session` end to end without a real Syncthing instance.
-
 use std::collections::HashMap;
 use std::io;
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -18,29 +15,21 @@ use syncthing_core::{
     DeviceIdentity, FolderIndexState, BEP_ALPN,
 };
 
-/// Behaviour of one secondary connection: the connection and its index in accept order.
 pub type SecondaryScript = Arc<dyn Fn(&mut PeerConn, usize) + Send + Sync>;
 
-/// Read timeout of a single poll on the peer side.
 const POLL: Duration = Duration::from_millis(50);
 
-/// A message received from the device under test.
 pub type Received = (BepMessageType, Vec<u8>);
 
-/// A running fake peer. `join` returns every message the device under test sent to it.
 pub struct FakePeer {
     pub addr: SocketAddr,
     pub device_id: DeviceId,
-    /// Connections accepted after the primary one (secondary connections), at any time.
     pub accepted: Arc<AtomicUsize>,
     handle: JoinHandle<Vec<Received>>,
     secondary_log: Arc<Mutex<Vec<Vec<Received>>>>,
 }
 
 impl FakePeer {
-    /// Starts a peer with the identity derived from `seed`, accepting one connection and
-    /// running `script` on it after the TLS handshake and the `Hello` exchange. The peer
-    /// announces a single connection in its `Hello`.
     pub fn spawn<F>(seed: u8, script: F) -> Self
     where
         F: FnOnce(&mut PeerConn) + Send + 'static,
@@ -48,9 +37,6 @@ impl FakePeer {
         Self::start(seed, 1, script, None)
     }
 
-    /// Like [`Self::spawn`], but the peer announces `connections` connections in its `Hello`
-    /// and accepts every further TCP connection (secondary connections) until `script` ends.
-    /// `secondary` runs on each of them, given its index in accept order.
     pub fn spawn_with_secondaries<F, S>(seed: u8, connections: i32, script: F, secondary: S) -> Self
     where
         F: FnOnce(&mut PeerConn) + Send + 'static,
@@ -91,8 +77,6 @@ impl FakePeer {
             });
             let mut conn = PeerConn::accept(&identity, tcp, connections);
             script(&mut conn);
-            // Closing the primary connection first lets the device end its session, whatever
-            // the secondary scripts still do.
             let received = std::mem::take(&mut conn.received);
             drop(conn);
             stop.store(true, Ordering::SeqCst);
@@ -110,13 +94,10 @@ impl FakePeer {
         }
     }
 
-    /// Waits for the script to end and returns the messages received from the device.
     pub fn join(self) -> Vec<Received> {
         self.handle.join().expect("fake peer script panicked")
     }
 
-    /// Like [`Self::join`], also returning the messages received on each secondary connection
-    /// (in the order they ended).
     pub fn join_with_secondaries(self) -> (Vec<Received>, Vec<Vec<Received>>) {
         let primary = self.handle.join().expect("fake peer script panicked");
         let secondaries = std::mem::take(&mut *self.secondary_log.lock().unwrap());
@@ -124,7 +105,6 @@ impl FakePeer {
     }
 }
 
-/// Accepts the secondary connections of a [`FakePeer`] until the primary script ends.
 struct AcceptWorker {
     listener: TcpListener,
     identity: Arc<DeviceIdentity>,
@@ -168,13 +148,10 @@ impl AcceptWorker {
     }
 }
 
-/// The peer side of one BEP connection.
 pub struct PeerConn {
     stream: StreamOwned<ServerConnection, TcpStream>,
     device_id: DeviceId,
-    /// Files served to block `Request`s, by `folder/name`.
     served: HashMap<String, Vec<u8>>,
-    /// Every post-`Hello` message received so far, in order.
     pub received: Vec<Received>,
 }
 
@@ -211,8 +188,6 @@ impl PeerConn {
         }
     }
 
-    /// Makes `content` available to block requests for `folder/name` and returns its metadata
-    /// (single block, version `version` by this peer) for an `Index`.
     pub fn file(&mut self, folder: &str, name: &str, content: &[u8], version: u64) -> BepFileInfo {
         self.served
             .insert(format!("{folder}/{name}"), content.to_vec());
@@ -238,7 +213,6 @@ impl PeerConn {
         }
     }
 
-    /// Like [`Self::file`], with the content split in blocks of `block_size` bytes.
     pub fn file_in_blocks(
         &mut self,
         folder: &str,
@@ -265,7 +239,6 @@ impl PeerConn {
         write_bep_message(&mut self.stream, msg_type, payload).expect("peer send");
     }
 
-    /// Sends the secondary `ClusterConfig` that promotes a secondary connection.
     pub fn promote(&mut self) {
         self.send(
             BepMessageType::ClusterConfig,
@@ -273,8 +246,6 @@ impl PeerConn {
         );
     }
 
-    /// Sends a block `Request` for `folder/name` and waits up to `timeout` for its `Response`
-    /// (answering the device's own requests meanwhile). `None` if no `Response` came in time.
     pub fn request(
         &mut self,
         id: i32,
@@ -296,7 +267,6 @@ impl PeerConn {
         BepResponse::decode(&payload).ok()
     }
 
-    /// Sends a `ClusterConfig` announcing `folders` as shared with `device`.
     pub fn send_cluster_config(&mut self, folders: &[&str], device: DeviceId) {
         let entries: Vec<(BepFolder, FolderIndexState)> = folders
             .iter()
@@ -317,7 +287,6 @@ impl PeerConn {
         self.send(BepMessageType::ClusterConfig, &payload);
     }
 
-    /// Sends an `Index` (or `IndexUpdate` when `update`) for `folder`.
     pub fn send_index(&mut self, folder: &str, files: Vec<BepFileInfo>, update: bool) {
         let msg_type = if update {
             BepMessageType::IndexUpdate
@@ -331,8 +300,6 @@ impl PeerConn {
         self.send(msg_type, &index.encode());
     }
 
-    /// Reads one message if any arrives within the poll interval. Block `Request`s are recorded
-    /// but not answered. Returns `Err` once the device closed the connection.
     fn poll(&mut self) -> io::Result<Option<Received>> {
         match read_bep_message(&mut self.stream) {
             Ok(msg) => {
@@ -351,12 +318,10 @@ impl PeerConn {
         }
     }
 
-    /// Answers a block `Request` from the served files.
     pub fn answer(&mut self, request_payload: &[u8]) {
         let req = BepRequest::decode(request_payload).expect("request");
         let resp = match self.served.get(&format!("{}/{}", req.folder, req.name)) {
             Some(content) => {
-                // The requested range of the content (the whole file for a single block).
                 let start = (req.offset.max(0) as usize).min(content.len());
                 let end = (start + req.size.max(0) as usize).min(content.len());
                 BepResponse {
@@ -374,8 +339,6 @@ impl PeerConn {
         self.send(BepMessageType::Response, &resp.encode());
     }
 
-    /// Waits up to `timeout` for a message of `wanted` type, answering block requests
-    /// meanwhile. Returns its payload, or `None` on timeout / disconnection.
     pub fn wait_for(&mut self, wanted: BepMessageType, timeout: Duration) -> Option<Vec<u8>> {
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
@@ -395,7 +358,6 @@ impl PeerConn {
         None
     }
 
-    /// Serves block requests until the device has been silent for `idle` (or disconnected).
     pub fn serve_until_idle(&mut self, idle: Duration) {
         let mut last = Instant::now();
         while last.elapsed() < idle {

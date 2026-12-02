@@ -1,25 +1,17 @@
-//! HTTP proxy tunnels (`CONNECT host:port`) for the HTTPS requests to infrastructure servers,
-//! for networks where only a proxy reaches the Internet (Syncthing honours `https_proxy` too).
-
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
-/// Longest proxy response header accepted.
 const MAX_PROXY_RESPONSE: usize = 16 * 1024;
 
-/// An HTTP proxy: `http://[user:password@]host:port`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpProxy {
     pub host: String,
     pub port: u16,
-    /// `Proxy-Authorization` value (`Basic ...`) when the URL has credentials.
     authorization: Option<String>,
 }
 
 impl HttpProxy {
-    /// Parses `http://[user:password@]host[:port]` (default port 80; the scheme may be
-    /// omitted). `None` for other schemes (e.g. `socks5://`) and invalid URLs.
     pub fn parse(url: &str) -> Option<Self> {
         let url = url.trim();
         let rest = match url.split_once("://") {
@@ -47,7 +39,6 @@ impl HttpProxy {
         })
     }
 
-    /// Opens a tunnel through the proxy to `host:port`.
     pub fn connect(&self, host: &str, port: u16, timeout: Duration) -> io::Result<TcpStream> {
         let addrs: Vec<SocketAddr> = (self.host.as_str(), self.port).to_socket_addrs()?.collect();
         let addr = addrs
@@ -70,7 +61,6 @@ impl HttpProxy {
         tcp.write_all(request.as_bytes())?;
         tcp.flush()?;
 
-        // Read the response header byte by byte: what follows belongs to the tunnel.
         let mut head = Vec::new();
         let mut byte = [0u8; 1];
         while !head.ends_with(b"\r\n\r\n") {
@@ -98,7 +88,6 @@ impl HttpProxy {
     }
 }
 
-/// Standard Base64 (for `Proxy-Authorization: Basic`).
 fn base64(data: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);

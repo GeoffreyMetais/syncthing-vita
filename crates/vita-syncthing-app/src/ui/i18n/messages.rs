@@ -1,9 +1,3 @@
-//! Translation of domain `UiText` messages (status line, peer / folder labels, toasts, Files rows)
-//! and of the parameterised dialog labels.
-//!
-//! Each language file defines a `Messages` catalog of templates; `{name}` placeholders are filled
-//! with the message parameters by `Strings::text`.
-
 use std::borrow::Cow;
 use std::fmt::Display;
 
@@ -12,158 +6,91 @@ use syncthing_core::DeviceIdParseError;
 use super::Strings;
 use crate::domain::UiText;
 
-/// Message templates of one language. Placeholders are documented on each field.
 #[derive(Debug)]
 pub struct Messages {
-    /// Initial status line.
     pub ready_tap_sync_card: &'static str,
-    /// Initial peer label.
     pub ready_manual_pairing: &'static str,
-    /// Peer label with no linked device.
     pub no_peer_linked: &'static str,
-    /// Status line with no linked device.
     pub select_device_to_connect: &'static str,
-    /// Folder label before the first ClusterConfig.
     pub no_folders_synced: &'static str,
-    /// Folder label when the peer shares nothing.
     pub no_remote_folders: &'static str,
     pub starting_sync: &'static str,
     pub scanning_lan: &'static str,
-    /// `{name}`, `{addr}`.
     pub connecting_to: &'static str,
     pub waiting_for_lan: &'static str,
     pub exchanging_index: &'static str,
-    /// `{file}`.
     pub file_up_to_date: &'static str,
-    /// `{file}`, `{pct}`.
     pub downloading: &'static str,
-    /// `{files}`.
     pub index_published: &'static str,
-    /// `{file}`.
     pub uploading: &'static str,
-    /// Current file once the worker has finished.
     pub sync_finished: &'static str,
-    /// One BEP connection.
     pub connections_one: &'static str,
-    /// `{secondary}` secondary connections.
     pub connections_many: &'static str,
-    /// `{connections}` (rendered `connections_*`), `{up_to_date}`, `{downloaded}`, `{kb}`, `{uploaded}`, `{bytes}`.
     pub sync_summary: &'static str,
-    /// `{count}`.
     pub found_lan_peers: &'static str,
     pub no_peer_add_device: &'static str,
-    /// `{error}`.
     pub discovery_error: &'static str,
     pub syncing_with_peers: &'static str,
     pub theme_dark: &'static str,
     pub theme_oled: &'static str,
-    /// `{name}` (native language name).
     pub language_changed: &'static str,
-    /// `{device}`, `{share}`.
     pub device_linked: &'static str,
-    /// `{device}`, `{share}`.
     pub device_unlinked: &'static str,
-    /// `{prefix}`.
     pub added_short_id: &'static str,
-    /// `{name}`, `{short}`.
     pub added_device: &'static str,
     pub own_device_id: &'static str,
     pub qr_not_device_id: &'static str,
     pub folder_protected: &'static str,
-    /// `{label}`.
     pub share_deleted: &'static str,
-    /// `{label}`.
     pub link_device_to_share: &'static str,
-    /// `{label}`.
     pub share_created: &'static str,
-    /// `{label}`.
     pub share_not_created: &'static str,
-    /// `{path}`.
     pub saved_in: &'static str,
-    /// `{id}`.
     pub share_active: &'static str,
-    /// `{id}`.
     pub share_paused: &'static str,
-    /// `{id}`.
     pub share_read_only: &'static str,
-    /// `{id}`.
     pub share_read_write: &'static str,
-    /// `{id}`.
     pub share_send_only: &'static str,
-    /// `{id}`.
     pub revert_requested: &'static str,
-    /// `{id}`, `{count}`.
     pub local_changes_reverted: &'static str,
-    /// `{id}`, `{count}`.
     pub remote_changes_overridden: &'static str,
-    /// `{label}`, `{id}`.
     pub offer_accepted: &'static str,
-    /// `{label}`.
     pub choose_where_to_store: &'static str,
-    /// `{label}`, `{id}`.
     pub offer_declined: &'static str,
-    /// `{short}`.
     pub device_offer_accepted: &'static str,
-    /// `{short}`.
     pub device_offer_declined: &'static str,
     pub no_declined_folders: &'static str,
-    /// `{count}`.
     pub declined_cleared: &'static str,
     pub id_empty: &'static str,
-    /// `{ch}`.
     pub id_invalid_char: &'static str,
     pub id_too_short: &'static str,
-    /// `{len}`.
     pub id_too_long: &'static str,
-    /// `{first}`, `{second}` (group numbers).
     pub id_checksum: &'static str,
     pub id_decode_failed: &'static str,
     pub no_devices_linked: &'static str,
-    /// `{devices}`.
     pub shared_with: &'static str,
-    /// `{label}`, `{path}`.
     pub picker_template: &'static str,
-    /// `{path}`.
     pub picker_keep_current: &'static str,
-    /// `{path}`.
     pub picker_save_data: &'static str,
-    /// `{path}`.
     pub picker_pictures: &'static str,
-    /// `{path}`.
     pub picker_music: &'static str,
-    /// `{path}`.
     pub picker_retroarch: &'static str,
-    /// `{path}`.
     pub picker_default_folder: &'static str,
-    /// `{path}`.
     pub picker_browsed_folder: &'static str,
-    /// QR / ID modal: section header.
     pub device_id_section: &'static str,
-    /// QR / ID modal.
     pub device_id_groups_1_4: &'static str,
-    /// QR / ID modal.
     pub device_id_groups_5_8: &'static str,
-    /// `{id}`.
     pub short_id_label: &'static str,
-    /// QR scanner.
     pub camera_starting: &'static str,
-    /// `{error}` (camera driver message).
     pub camera_error: &'static str,
-    /// `{name}`, `{short}`, `{addr}`.
     pub add_device_matches_peer: &'static str,
-    /// `{len}`, `{short}`.
     pub add_device_valid_short: &'static str,
-    /// `{short}`.
     pub add_device_valid_full: &'static str,
-    /// Manage Devices row: `{prefix}`, `{addr}`.
     pub device_row_short: &'static str,
-    /// Manage Devices row: `{id}`, `{addr}`.
     pub device_row_full: &'static str,
-    /// Folder offer from an unknown device: `{short}`.
     pub unknown_device: &'static str,
 }
 
-/// Replaces each `{key}` of `template` with its value.
 pub fn fill(template: &str, args: &[(&str, &dyn Display)]) -> String {
     let mut out = template.to_owned();
     for (key, value) in args {
@@ -173,7 +100,6 @@ pub fn fill(template: &str, args: &[(&str, &dyn Display)]) -> String {
 }
 
 impl Strings {
-    /// Renders a domain message in this catalog's language.
     pub fn text<'a>(&self, t: &'a UiText) -> Cow<'a, str> {
         let m = self.messages;
         let s: &'static str = match t {
@@ -205,7 +131,6 @@ impl Strings {
         Cow::Borrowed(s)
     }
 
-    /// Messages carrying parameters.
     fn text_with_params(&self, t: &UiText) -> String {
         let m = self.messages;
         match t {
@@ -299,12 +224,10 @@ impl Strings {
             UiText::PickerBrowsedFolder { path } => {
                 fill(m.picker_browsed_folder, &[("path", path)])
             }
-            // Parameterless messages and data are handled by `text`.
             other => self.text(other).into_owned(),
         }
     }
 
-    /// `Connected (1 connection)` / `Connected (1+N connections)`.
     fn connections(&self, count: usize) -> String {
         if count > 1 {
             fill(
@@ -316,7 +239,6 @@ impl Strings {
         }
     }
 
-    /// Translated reason why a typed Device ID was rejected.
     pub fn device_id_error(&self, err: DeviceIdParseError) -> String {
         let m = self.messages;
         match err {

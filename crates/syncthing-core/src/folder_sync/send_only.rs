@@ -1,11 +1,3 @@
-//! Send-only folders (Syncthing "Send Only"): local changes are sent to peers, while
-//! remote changes are never applied locally.
-//!
-//! When a peer holds newer or extra files compared to the local state, the user can override
-//! those remote changes ([`FsSyncStorage::override_remote_changes`]): local version vectors are
-//! bumped above the peer's versions (and deletion tombstones are recorded for remote-only
-//! files), so peers accept the local state as authoritative.
-
 use std::collections::HashMap;
 use std::io;
 
@@ -18,14 +10,6 @@ use crate::storage::FsSyncStorage;
 use crate::version_vector::{short_device_id, version_bump, version_ge, version_merge};
 
 impl FsSyncStorage {
-    /// Overrides remote changes of `folder_id` against the peer's index `remote` (Syncthing's
-    /// "Override Changes"):
-    /// - for every valid remote entry whose version is not already covered by our local entry:
-    ///   - if present locally, merges the remote version into ours and bumps our counter above it;
-    ///   - if absent locally (or locally deleted), records/bumps a deletion tombstone above the
-    ///     remote version so peers delete the remote-only entry.
-    ///
-    /// Returns the number of entries overridden.
     pub fn override_remote_changes(
         &self,
         folder_id: &str,
@@ -58,7 +42,6 @@ impl FsSyncStorage {
                             continue;
                         }
                         if local.deleted && rf.deleted {
-                            // Both deleted; just adopt the merged version so they converge.
                             db.put(LocalEntry {
                                 version: version_merge(&local.version, &rf.versions),
                                 ..local

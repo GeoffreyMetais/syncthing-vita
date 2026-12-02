@@ -1,6 +1,3 @@
-//! `UiText`: messages chosen by the domain / application layers are rendered in every language,
-//! with all `{placeholders}` filled.
-
 use syncthing_core::DeviceIdParseError;
 use vita_syncthing_app::domain::{Language, UiText};
 use vita_syncthing_app::ui::i18n;
@@ -9,7 +6,6 @@ fn s(v: &str) -> String {
     v.to_owned()
 }
 
-/// One sample of every `UiText` variant (except `Raw`).
 fn all_messages() -> Vec<UiText> {
     vec![
         UiText::ReadyTapSyncCard,
@@ -169,10 +165,8 @@ fn test_messages_are_translated_and_parameters_filled() {
         fr.text(&UiText::PickerKeepCurrent { path: s("ux0:") }),
         "Garder le dossier actuel (ux0:)"
     );
-    // Data is shown as-is in every language
     assert_eq!(fr.text(&UiText::raw("picture/")), "picture/");
 
-    // Every parameterless message differs from English in the other languages
     for lang in [
         Language::French,
         Language::Spanish,

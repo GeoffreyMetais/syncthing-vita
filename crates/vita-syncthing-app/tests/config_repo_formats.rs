@@ -1,7 +1,3 @@
-//! Exact on-disk formats of the `.cfg` files of `ConfigRepository` (AGENTS.md §5): the raw text
-//! written by each `save_*` is checked byte for byte, and each `load_*` is checked against
-//! legacy, malformed and defaulted lines.
-
 mod common;
 
 use std::fs;
@@ -87,7 +83,6 @@ fn test_devices_cfg_skips_malformed_lines_and_keeps_extra_fields_ignored() {
         ),
     );
     let loaded = repo.load_devices();
-    // Bad hex and lines with fewer than three fields are dropped; extra fields are ignored.
     assert_eq!(loaded.len(), 2);
     assert_eq!(loaded[0].device_id, DEV_B);
     assert_eq!(loaded[0].name, "Name");
@@ -136,7 +131,6 @@ fn test_shares_cfg_exact_format_with_devices_and_modes() {
 fn test_shares_cfg_legacy_lines_default_to_enabled_read_write() {
     let dir = temp_test_dir("cfg-shares-legacy");
     let repo = ConfigRepository::new(&dir);
-    // Four fields: no device list, no mode. Only `0` disables a share.
     write(
         &dir,
         "shares.cfg",
@@ -180,8 +174,6 @@ fn test_shares_cfg_skips_short_lines_and_invalid_device_entries() {
 fn test_shares_cfg_default_template_path_is_migrated_and_saved() {
     let dir = temp_test_dir("cfg-shares-migrate");
     let repo = ConfigRepository::new(&dir);
-    // `music` is a preset whose path is `ux0:music`: a share still on the default sync
-    // directory is moved to the preset path, and the file is rewritten at once.
     let default_dir = repo.default_share_dir("music");
     write(
         &dir,
@@ -192,7 +184,6 @@ fn test_shares_cfg_default_template_path_is_migrated_and_saved() {
     assert_eq!(loaded[0].target_path, "ux0:music");
     assert_eq!(read(&dir, "shares.cfg"), "music|Music|ux0:music|1||rw\n");
 
-    // A non-template folder keeps its default directory.
     let custom = repo.default_share_dir("custom");
     write(
         &dir,

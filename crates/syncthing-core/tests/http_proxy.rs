@@ -1,7 +1,3 @@
-//! HTTP proxy tunnels (`tls::proxy::HttpProxy`) for the HTTPS requests to infrastructure
-//! servers: URL parsing, `CONNECT` with credentials, refusals, and a full request through a
-//! local proxy to a local pinned HTTPS server.
-
 mod common;
 
 use std::io::{self, Read, Write};
@@ -17,8 +13,6 @@ use syncthing_core::{HttpProxy, HttpsClient, HttpsServer};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
-/// A one-connection proxy: records the `CONNECT` header, answers `status`, and when it is
-/// `200` pipes the tunnel to `127.0.0.1:<target_port>`.
 fn spawn_proxy(status: &'static str, target_port: u16) -> (u16, JoinHandle<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -42,7 +36,6 @@ fn spawn_proxy(status: &'static str, target_port: u16) -> (u16, JoinHandle<Strin
     (port, handle)
 }
 
-/// Copies bytes both ways until either side closes.
 fn pipe(a: TcpStream, b: TcpStream) {
     let (mut a_read, mut b_write) = (a.try_clone().unwrap(), b.try_clone().unwrap());
     let forward = thread::spawn(move || {
@@ -108,7 +101,6 @@ fn https_request_goes_through_the_proxy_tunnel() {
         connect.starts_with(&format!("CONNECT localhost:{server_port} HTTP/1.1\r\n")),
         "{connect}"
     );
-    // `alice:s3cret` in Base64.
     assert!(
         connect.contains("Proxy-Authorization: Basic YWxpY2U6czNjcmV0\r\n"),
         "{connect}"

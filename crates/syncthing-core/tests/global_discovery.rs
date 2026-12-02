@@ -1,6 +1,3 @@
-//! Global Discovery v2: endpoint URI parsing, lookups and announcements against a local
-//! pinned HTTPS server that checks the request and presents its own certificate.
-
 mod common;
 
 use std::net::SocketAddr;
@@ -26,7 +23,6 @@ const PEER_SEED: u8 = 0x22;
 const RELAY_SEED: u8 = 0x23;
 const CLIENT_SEED: u8 = 0x24;
 
-/// `https://127.0.0.1:<port>/v2/?<flags>&id=<server ID>`: a pinned discovery server URL.
 fn pinned_server_url(port: u16, server_id: DeviceId, flags: &str) -> String {
     format!(
         "https://127.0.0.1:{port}/v2/?{flags}&id={}",
@@ -81,7 +77,6 @@ fn resolve_endpoint_uri_accepts_direct_and_relay_addresses() {
 
 #[test]
 fn resolve_endpoint_uri_rejects_unusable_addresses() {
-    // Unspecified addresses, unknown schemes, relays without an ID and malformed ports.
     assert_eq!(resolve_endpoint_uri("tcp://0.0.0.0:22000"), None);
     assert_eq!(resolve_endpoint_uri("quic://127.0.0.1:22000"), None);
     assert_eq!(resolve_endpoint_uri("relay://127.0.0.1:22067/"), None);
@@ -100,10 +95,6 @@ fn parse_global_discovery_json_lists_every_uri() {
         ]
     );
 }
-
-// ---------------------------------------------------------------------------
-// Lookup
-// ---------------------------------------------------------------------------
 
 #[test]
 fn lookup_returns_the_usable_endpoints_of_the_peer() {
@@ -205,10 +196,6 @@ fn lookup_server_error_is_an_error() {
     assert!(err.to_string().contains("500"), "unexpected error: {err}");
     server.join();
 }
-
-// ---------------------------------------------------------------------------
-// Announcement
-// ---------------------------------------------------------------------------
 
 #[test]
 fn announce_presents_our_certificate_and_honours_reannounce_after() {
@@ -392,7 +379,6 @@ fn announce_without_headers_uses_the_defaults() {
 #[test]
 fn announce_without_any_response_is_an_error() {
     let server = spawn_tls_server(test_identity(SERVER_SEED), b"http/1.1", true, |stream| {
-        // Reads the announcement, then closes the connection without answering.
         try_read_http_request(stream).expect("announcement");
     });
     let target = HttpsServer::parse(&pinned_server_url(

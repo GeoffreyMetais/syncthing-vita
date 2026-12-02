@@ -1,6 +1,3 @@
-//! Device identity persistence (`device_seed.bin` & `cert.der`): the seed is created once,
-//! reused on every later start, replaced when corrupted, and always matches the certificate.
-
 mod common;
 
 use std::fs;
@@ -66,7 +63,6 @@ fn test_stored_seed_is_used_verbatim() {
 #[test]
 fn test_corrupted_seed_file_is_replaced_by_a_fresh_one() {
     let dir = temp_test_dir("identity-corrupt");
-    // A truncated seed cannot be used: a new 32-byte seed takes its place.
     fs::write(format!("{dir}/device_seed.bin"), [1u8; 31]).unwrap();
     let identity = IdentityStore::load_or_create(&dir).unwrap();
     let seed = fs::read(format!("{dir}/device_seed.bin")).unwrap();

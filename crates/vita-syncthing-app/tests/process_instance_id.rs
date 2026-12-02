@@ -1,6 +1,3 @@
-//! The per-process instance ID announced by the sync worker: stable for the whole process and
-//! never the zero placeholder, so peers can tell this run apart from a previous one.
-
 use vita_syncthing_app::infrastructure::sync_worker::process_instance_id;
 
 #[test]

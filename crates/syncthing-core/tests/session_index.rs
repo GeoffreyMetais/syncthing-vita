@@ -1,6 +1,3 @@
-//! Folder announcements and index publication of a session: which folders the initial
-//! `ClusterConfig` lists, when it is sent again, and how runtime `ClusterConfig`s are applied.
-
 mod common;
 
 use std::time::Duration;
@@ -12,8 +9,6 @@ use common::session_driver::{
 };
 use syncthing_core::{BepFolder, BepMessageType, FsSyncStorage, SyncEvent};
 
-/// A storage with `folders` (dirs created, each with one local file) linked to `peer` only
-/// for those in `linked`.
 fn storage_with(
     name: &str,
     peer: syncthing_core::DeviceId,
@@ -41,8 +36,6 @@ fn storage_with(
 #[test]
 fn test_cluster_config_lists_linked_folders_and_locally_shared_ones() {
     let vita = device_under_test().device_id;
-    // The peer announces `shared` only. `private` is shared locally with the peer but the peer
-    // does not announce it: our `ClusterConfig` still lists it, and we never publish it.
     let peer = FakePeer::spawn(0x71, move |conn| {
         conn.send_cluster_config(&["shared"], vita);
         conn.wait_for(BepMessageType::ClusterConfig, Duration::from_secs(5))
@@ -92,15 +85,10 @@ fn test_cluster_config_is_sent_at_most_once_per_connection() {
         conn.send_cluster_config(&["alpha"], vita);
         conn.wait_for(BepMessageType::ClusterConfig, Duration::from_secs(5))
             .expect("first ClusterConfig reply");
-        // A second ClusterConfig with an additional folder must NOT trigger a second
-        // ClusterConfig from us (fatal protocol error in Syncthing state 1), yet we still
-        // accept `beta` and publish its initial `Index`.
         conn.send_cluster_config(&["alpha", "beta"], vita);
         conn.serve_until_idle(Duration::from_millis(1500));
     });
 
-    // `alpha` is a local share of the peer from the start; `beta` only becomes one when the
-    // peer's second configuration announces it.
     let mut storage = FsSyncStorage::new(common::fresh_temp_dir("index_config_once"));
     storage.set_folder_devices("alpha", vec![peer.device_id]);
     storage.set_folder_devices("beta", vec![peer.device_id]);
@@ -164,7 +152,6 @@ fn test_initial_cluster_config_uses_db_state_without_pre_config_ping() {
         &["shared"],
         &["shared"],
     );
-    // Pre-populate the DB so `folder_index_state` has a known non-zero `index_id` & `max_sequence`.
     let (_, expected_state) = storage
         .build_local_index("shared", vita, &[])
         .expect("initial local scan");
@@ -175,8 +162,6 @@ fn test_initial_cluster_config_uses_db_state_without_pre_config_ping() {
     assert_eq!(db_state.max_sequence, expected_state.max_sequence);
     assert!(!db_state.paused);
 
-    // Zero keepalive interval: if `exchange_cluster_config` ran `scan_local_index`, it would send
-    // `Ping` before `ClusterConfig` (fatal `ping message in state 0` in Syncthing).
     run_session(
         &peer,
         &storage,
@@ -209,8 +194,6 @@ fn test_runtime_cluster_config_only_adds_linked_and_running_folders() {
         conn.send_index("shared", Vec::new(), false);
         conn.wait_for(BepMessageType::Index, Duration::from_secs(5))
             .expect("Index of the shared folder");
-        // Later the peer announces two more folders: `secret` is not shared with it, `paused`
-        // is shared but paused on our side.
         conn.send_cluster_config(&["shared", "secret", "paused"], vita);
         conn.serve_until_idle(Duration::from_millis(800));
     });
@@ -250,7 +233,6 @@ fn test_runtime_cluster_config_only_adds_linked_and_running_folders() {
         "paused folder published"
     );
 
-    // The application still learns about every announced folder, to ask for consent.
     let offered = events.iter().any(|e| match e {
         SyncEvent::ClusterConfigReceived { folders, .. } => folders.len() == 3,
         _ => false,

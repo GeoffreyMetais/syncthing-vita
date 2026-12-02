@@ -1,5 +1,3 @@
-//! Accepts incoming connections (the PS Vita app, and any peer that dials us).
-
 use std::io;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
@@ -12,7 +10,6 @@ use super::log::log;
 use super::sessions::{run_session, Link, SessionEnd};
 use super::timing::{CONNECT_TIMEOUT, MAX_UNAUTHENTICATED_CONNECTIONS, STOP_CHECK_STEP};
 
-/// Binds `addr`; the port is recorded in the context (it is announced by discovery).
 pub fn bind(ctx: &DaemonContext, addr: SocketAddr) -> io::Result<TcpListener> {
     let listener = TcpListener::bind(addr)?;
     listener.set_nonblocking(true)?;
@@ -22,10 +19,6 @@ pub fn bind(ctx: &DaemonContext, addr: SocketAddr) -> io::Result<TcpListener> {
     Ok(listener)
 }
 
-/// Accepts connections until a stop is requested; each one is handled on its own thread.
-/// At most [`MAX_UNAUTHENTICATED_CONNECTIONS`] connections may be in their TLS handshake (or
-/// being turned away as unknown devices) at a time: beyond, a new connection is closed at
-/// once. A configured device's session no longer counts once authenticated.
 pub fn run_listener(ctx: Arc<DaemonContext>, listener: TcpListener) {
     let slots = ConnectionSlots::new(MAX_UNAUTHENTICATED_CONNECTIONS);
     while !ctx.is_stopping() {
@@ -59,10 +52,6 @@ pub fn run_listener(ctx: Arc<DaemonContext>, listener: TcpListener) {
     }
 }
 
-/// Authenticates the peer, then runs a session if it is a configured device (`slot` is given
-/// back as soon as the peer is known to be one). If the peer already holds an active primary
-/// session and opens a `ClusterConfig { secondary: true }` stream, delivers it to
-/// `ctx.secondary_inbox`.
 fn handle_connection(ctx: &DaemonContext, tcp: TcpStream, addr: SocketAddr, slot: ConnectionSlot) {
     if tcp.set_nonblocking(false).is_err() {
         return;

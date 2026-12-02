@@ -1,8 +1,3 @@
-//! Internationalization (i18n) and multi-language catalog for PS Vita Syncthing.
-//!
-//! Provides zero-allocation static string tables for English, French, Spanish,
-//! German, and Italian, as well as automatic system language detection from VitaSDK.
-
 pub mod de;
 pub mod en;
 pub mod es;
@@ -19,14 +14,11 @@ pub use fr::STRINGS_FR;
 pub use it::STRINGS_IT;
 pub use messages::Messages;
 
-/// Strongly-typed string catalog containing all UI labels, actions, hints, and screen titles.
 #[derive(Debug, Clone, Copy)]
 pub struct Strings {
     pub language: Language,
-    /// Templates for domain `UiText` messages (see `messages.rs`).
     pub messages: &'static Messages,
 
-    // Common Actions
     pub action_cancel: &'static str,
     pub action_save: &'static str,
     pub action_delete: &'static str,
@@ -62,21 +54,16 @@ pub struct Strings {
     pub action_hide_keyboard: &'static str,
     pub action_backspace: &'static str,
 
-    // Status Badges & Chips
     pub status_ready: &'static str,
     pub status_offline: &'static str,
     pub status_syncing: &'static str,
     pub status_scanning: &'static str,
     pub status_active: &'static str,
     pub status_paused: &'static str,
-    /// Mode of a share whose files peers may modify.
     pub share_mode_read_write: &'static str,
-    /// Mode of a share whose files peers never modify.
     pub share_mode_read_only: &'static str,
-    /// Mode of a share that only sends local changes and never pulls remote ones.
     pub share_mode_send_only: &'static str,
 
-    // Navigation & Sidebar
     pub tab_overview: &'static str,
     pub tab_files: &'static str,
     pub tab_settings: &'static str,
@@ -88,7 +75,6 @@ pub struct Strings {
     pub protocol_tls: &'static str,
     pub protocol_discovery: &'static str,
 
-    // Controller Hints
     pub hint_navigate: &'static str,
     pub hint_select: &'static str,
     pub hint_toggle: &'static str,
@@ -118,24 +104,20 @@ pub struct Strings {
     pub hint_confirm_add: &'static str,
     pub hint_type_key: &'static str,
 
-    // Screen 1: Dashboard (Overview)
     pub dashboard_title: &'static str,
     pub hero_this_device: &'static str,
     pub hero_device_name: &'static str,
     pub hero_device_id_label: &'static str,
 
-    // Screen 2: Shared Folders
     pub msg_no_shares: &'static str,
     pub msg_no_shares_hint_1: &'static str,
     pub msg_no_shares_hint_2: &'static str,
 
-    // Screen 3: Files & Folder Picker
     pub picker_title_create: &'static str,
     pub picker_subtitle_create: &'static str,
     pub picker_title_choose: &'static str,
     pub picker_default_share: &'static str,
 
-    // Screen 4: Settings & Protocol Log
     pub settings_title: &'static str,
     pub settings_subtitle: &'static str,
     pub settings_sec_display: &'static str,
@@ -149,39 +131,25 @@ pub struct Strings {
     pub settings_sec_declined: &'static str,
     pub settings_no_declined: &'static str,
     pub settings_sec_language: &'static str,
-    /// Shown with the detected language while the preference follows the system.
     pub settings_language_system: &'static str,
     pub action_change_language: &'static str,
 
-    // Screen: full-screen protocol log viewer
-    /// Title of the full-screen log viewer.
     pub logs_title: &'static str,
-    /// Log viewer showing this session's lines.
     pub logs_scope_session: &'static str,
-    /// Log viewer showing the whole `syncthing.log` history.
     pub logs_scope_history: &'static str,
-    /// Log viewer with no line to show.
     pub logs_empty: &'static str,
-    /// Log viewer: show the whole `syncthing.log` history.
     pub action_show_all: &'static str,
-    /// Log viewer: back to this session's lines.
     pub action_show_session: &'static str,
-    /// Log viewer: D-pad scrolls one line.
     pub hint_scroll: &'static str,
-    /// Log viewer: page towards older lines.
     pub hint_older: &'static str,
-    /// Log viewer: page towards newer lines.
     pub hint_newer: &'static str,
 
-    // Screensaver
     pub saver_wake_hint: &'static str,
 
-    // Modals: Create Share
     pub modal_create_share_title: &'static str,
     pub modal_create_share_subtitle: &'static str,
     pub modal_create_share_browse_sub: &'static str,
 
-    // Modals: Manage Devices
     pub modal_manage_devices_default_title: &'static str,
     pub modal_manage_devices_subtitle_incomplete: &'static str,
     pub modal_manage_devices_subtitle: &'static str,
@@ -189,7 +157,6 @@ pub struct Strings {
     pub modal_manage_devices_empty: &'static str,
     pub modal_manage_devices_empty_hint: &'static str,
 
-    // Modals: Add Device
     pub modal_add_device_title: &'static str,
     pub modal_add_device_subtitle: &'static str,
     pub modal_add_device_example: &'static str,
@@ -199,19 +166,16 @@ pub struct Strings {
     pub modal_add_device_name_empty: &'static str,
     pub modal_add_device_confirm: &'static str,
 
-    // Modals: Confirm Delete
     pub modal_delete_share_title: &'static str,
     pub modal_delete_share_subtitle: &'static str,
     pub modal_delete_share_decline_hint: &'static str,
 
-    // Modals: Confirm Revert (read-only share)
     pub action_revert: &'static str,
     pub modal_revert_title: &'static str,
     pub modal_revert_subtitle: &'static str,
     pub modal_revert_added_hint: &'static str,
     pub modal_revert_restored_hint: &'static str,
 
-    // Modals: Confirm Quit
     pub modal_quit_title: &'static str,
     pub modal_quit_subtitle: &'static str,
     pub modal_quit_syncing_warn: &'static str,
@@ -219,7 +183,6 @@ pub struct Strings {
     pub modal_quit_idle_ready: &'static str,
     pub modal_quit_idle_hint: &'static str,
 
-    // Modals: Device ID
     pub modal_device_id_title: &'static str,
     pub modal_device_id_subtitle: &'static str,
     pub modal_device_id_scan_web: &'static str,
@@ -229,22 +192,18 @@ pub struct Strings {
     pub modal_device_id_full_label: &'static str,
     pub modal_device_id_scan_hint: &'static str,
 
-    // Modals: Folder Offer
     pub modal_folder_offer_title: &'static str,
     pub modal_folder_offer_hint: &'static str,
 
-    // Modals: Device Offer
     pub modal_device_offer_title: &'static str,
     pub modal_device_offer_hint: &'static str,
     pub modal_device_offer_via_relay: &'static str,
 
-    // Modals: Scan QR
     pub modal_scan_qr_title: &'static str,
     pub modal_scan_qr_subtitle: &'static str,
 }
 
 impl Strings {
-    /// Formats the overview subtitle: `"{active} active share(s) · {devices} known device(s)"`.
     pub fn fmt_active_shares_devices(&self, active: usize, devices: usize) -> String {
         match self.language {
             Language::French => {
@@ -263,12 +222,10 @@ impl Strings {
         }
     }
 
-    /// Formats a share card title: `"{label}  ·  {folder_id}"`.
     pub fn fmt_share_title(&self, label: &str, folder_id: &str) -> String {
         format!("{label}  ·  {folder_id}")
     }
 
-    /// Formats the template subtitle: `"ID: {fid}  ·  Path: {path}"`.
     pub fn fmt_template_sub(&self, fid: &str, path: &str) -> String {
         match self.language {
             Language::French => format!("ID : {fid}  ·  Chemin : {path}"),
@@ -279,12 +236,10 @@ impl Strings {
         }
     }
 
-    /// Formats the short ID label: `"Short ID: {short_id}"`.
     pub fn fmt_short_id_label(&self, short_id: &str) -> String {
         messages::fill(self.messages.short_id_label, &[("id", &short_id)])
     }
 
-    /// Formats the target folder hint when choosing folder in picker.
     pub fn fmt_picker_target(&self, label: &str, folder_id: &str) -> String {
         match self.language {
             Language::French => format!("Pour {label} ({folder_id})"),
@@ -295,17 +250,14 @@ impl Strings {
         }
     }
 
-    /// Formats the item counter in the breadcrumb bar: `"{current} / {total}"`.
     pub fn fmt_item_counter(&self, current: usize, total: usize) -> String {
         format!("{current} / {total}")
     }
 
-    /// Formats the lines shown by the log viewer: `"{first}–{last} / {total}"` (1-based).
     pub fn fmt_log_range(&self, first: usize, last: usize, total: usize) -> String {
         format!("{first}–{last} / {total}")
     }
 
-    /// Formats the declined folders count and list.
     pub fn fmt_declined_summary(&self, count: usize, list: &str) -> String {
         match self.language {
             Language::French => format!("{count} refusé(s) : {list}"),
@@ -316,7 +268,6 @@ impl Strings {
         }
     }
 
-    /// Formats the files-kept message when confirming share deletion.
     pub fn fmt_files_kept_on_vita(&self, path: &str) -> String {
         match self.language {
             Language::French => format!("Les fichiers dans {path} sont conservés sur la PS Vita."),
@@ -327,7 +278,6 @@ impl Strings {
         }
     }
 
-    /// Formats the modal title for device management of a share.
     pub fn fmt_devices_for_share(&self, title: &str) -> String {
         match self.language {
             Language::French => format!("Appareils pour {title}"),
@@ -338,7 +288,6 @@ impl Strings {
         }
     }
 
-    /// Formats the folder offer requester message.
     pub fn fmt_folder_offer_sub(&self, device: &str) -> String {
         match self.language {
             Language::French => format!("{device} souhaite partager un dossier avec cette PS Vita"),
@@ -351,7 +300,6 @@ impl Strings {
         }
     }
 
-    /// Formats the incoming device offer source line.
     pub fn fmt_device_offer_sub(&self, source: &str) -> String {
         match self.language {
             Language::French => format!("Connexion entrante depuis {source}"),
@@ -362,7 +310,6 @@ impl Strings {
         }
     }
 
-    /// Formats the pending folder offers count message.
     pub fn fmt_offers_waiting(&self, count: usize) -> String {
         match self.language {
             Language::French => format!("{count} autre(s) offre(s) en attente"),
@@ -373,7 +320,6 @@ impl Strings {
         }
     }
 
-    /// Formats the screensaver active syncing status line.
     pub fn fmt_saver_syncing(&self, pct: Option<u32>, current_file: &str) -> String {
         match (self.language, pct) {
             (Language::French, Some(p)) => format!("Synchronisation {p}% · {current_file}"),
@@ -389,7 +335,6 @@ impl Strings {
         }
     }
 
-    /// Formats the screensaver status line while blocks are served to a peer.
     pub fn fmt_saver_uploading(&self, current_file: &str) -> String {
         match self.language {
             Language::French => format!("Envoi · {current_file}"),
@@ -401,7 +346,6 @@ impl Strings {
     }
 }
 
-/// Returns the static string catalog for the given user interface language.
 pub fn strings(lang: Language) -> &'static Strings {
     match lang {
         Language::English => &STRINGS_EN,

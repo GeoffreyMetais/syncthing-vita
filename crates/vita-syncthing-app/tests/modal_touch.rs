@@ -1,7 +1,3 @@
-//! Modal dialogs: touch is resolved from the elements each modal declares while drawing.
-//! Touching a button is the same as pressing the pad button it shows; rows and keypad keys
-//! are activated by index; no coordinate is known outside the views.
-
 mod common;
 
 use common::{draw, press, rect_of, rects_of, tap, tap_action, tap_rect, temp_test_dir};
@@ -20,7 +16,6 @@ use vita_syncthing_app::ui::theme::HINT_Y;
 const PEER: DeviceId = DeviceId([0x42; 32]);
 const OTHER: DeviceId = DeviceId([0x43; 32]);
 
-/// State with one share and two known devices, `PEER` linked to the share.
 fn setup(name: &str) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);
@@ -83,7 +78,6 @@ fn test_every_modal_element_is_on_screen_and_hints_do_not_overlap() {
                         h.action
                     );
                 }
-                // Buttons of the dialog never cover each other (backdrop and body come first).
                 let buttons: Vec<&Rect> = hotspots
                     .iter()
                     .skip(2)
@@ -98,7 +92,6 @@ fn test_every_modal_element_is_on_screen_and_hints_do_not_overlap() {
                         );
                     }
                 }
-                // Hints are declared last, after the full-screen backdrop.
                 let hints: Vec<&Rect> = hotspots
                     .iter()
                     .skip(1)
@@ -141,7 +134,6 @@ fn test_page_elements_are_not_interactive_behind_a_modal() {
 #[test]
 fn test_create_share_template_row_and_outside_touch() {
     let (dir, repo, mut state) = setup("modal-create-share");
-    // Touching outside the dialog closes it; touching its body does nothing.
     state.modal = ModalDialog::CreateShare { selected_idx: 0 };
     let body = rects_of(&mut state, UiAction::Inert)[0];
     tap(
@@ -154,7 +146,6 @@ fn test_create_share_template_row_and_outside_touch() {
     tap(&mut state, &repo, 5, 5);
     assert_eq!(state.modal, ModalDialog::None);
 
-    // Touching a template picks it: the share is created and its devices are asked for.
     state.modal = ModalDialog::CreateShare { selected_idx: 0 };
     let music = NEW_SHARE_TEMPLATES
         .iter()
@@ -182,20 +173,17 @@ fn test_manage_devices_rows_and_buttons() {
         .position(|d| d.device_id == OTHER)
         .unwrap();
 
-    // Touching a device row links it, touching it again unlinks it.
     state.modal = manage;
     tap_action(&mut state, &repo, UiAction::ModalRow(other_row));
     assert!(state.shares[0].shared_devices.contains(&OTHER));
     tap_action(&mut state, &repo, UiAction::ModalRow(other_row));
     assert!(!state.shares[0].shared_devices.contains(&OTHER));
 
-    // The `Pause` button (shown with SELECT) pauses the share.
     assert!(state.shares[0].enabled);
     let pause = rects_of(&mut state, UiAction::Press(PadKey::Select))[0];
     tap_rect(&mut state, &repo, pause);
     assert!(!state.shares[0].enabled);
 
-    // The `Done` button closes the dialog.
     let done = rects_of(&mut state, UiAction::Press(PadKey::Circle));
     tap_rect(&mut state, &repo, done[1]);
     assert_eq!(state.modal, ModalDialog::None);
@@ -209,7 +197,6 @@ fn test_add_device_text_box_keypad_and_buttons() {
         return_share_idx: None,
         keypad_idx: 0,
     };
-    // Touching the text box opens the system keyboard.
     let text_box = rect_of(&mut state, UiAction::OpenKeyboard);
     assert_eq!(
         tap(
@@ -221,7 +208,6 @@ fn test_add_device_text_box_keypad_and_buttons() {
         UserCommand::OpenSystemKeyboard
     );
 
-    // The keypad keys are only declared while the virtual keyboard is shown.
     draw(&mut state);
     assert!(!state
         .hit_map
@@ -231,7 +217,6 @@ fn test_add_device_text_box_keypad_and_buttons() {
     press(&mut state, &repo, BTN_TRIANGLE);
     assert!(state.fallback_keypad_visible);
 
-    // Touching keys types them; the `Backspace` button removes the last one.
     for label in ["M", "F", "Z"] {
         let key = ADD_DEVICE_KEYPAD.iter().position(|&k| k == label).unwrap();
         tap_action(&mut state, &repo, UiAction::ModalRow(key));
@@ -241,7 +226,6 @@ fn test_add_device_text_box_keypad_and_buttons() {
     tap_rect(&mut state, &repo, backspace);
     assert_eq!(state.device_id_input, "MF");
 
-    // Touching outside the dialog cancels.
     tap(&mut state, &repo, 5, 5);
     assert_eq!(state.modal, ModalDialog::None);
     let _ = std::fs::remove_dir_all(&dir);
@@ -254,11 +238,9 @@ fn test_folder_offer_buttons_and_inert_outside() {
     FolderOfferService::prompt_next(&mut state);
     assert_eq!(state.modal, ModalDialog::FolderOffer { offer_idx: 0 });
 
-    // A consent dialog is not dismissed by touching around it.
     tap(&mut state, &repo, 5, 5);
     assert_eq!(state.modal, ModalDialog::FolderOffer { offer_idx: 0 });
 
-    // The `Decline` button (shown with Square) declines the offer for good.
     let decline = rects_of(&mut state, UiAction::Press(PadKey::Square))[0];
     tap_rect(&mut state, &repo, decline);
     assert_eq!(state.modal, ModalDialog::None);
@@ -285,12 +267,10 @@ fn test_manage_devices_shows_scan_qr_in_every_language() {
                 .filter(|h| h.action == UiAction::Press(key) && h.rect.y < HINT_Y)
                 .count()
         };
-        // `Scan QR` is a button of the dialog; there is no `Apply & Sync` any more.
         assert_eq!(in_card(PadKey::R), 1, "{language:?}");
         assert_eq!(in_card(PadKey::Triangle), 0, "{language:?}");
     }
 
-    // Closing applies the changes: no separate step is needed.
     let done = rects_of(&mut state, UiAction::Press(PadKey::Circle));
     tap_rect(&mut state, &repo, done[1]);
     assert_eq!(state.modal, ModalDialog::None);
@@ -309,13 +289,11 @@ fn test_manage_devices_triangle_scans_the_lan_without_devices() {
     };
     state.sync_in_progress = false;
 
-    // The `Scan LAN` hint is shown and starts a sync; the dialog stays open meanwhile.
     let scan = rect_of(&mut state, UiAction::Press(PadKey::Triangle));
     assert!(scan.y >= HINT_Y);
     assert_eq!(press(&mut state, &repo, BTN_TRIANGLE), UserCommand::ScanLan);
     assert!(matches!(state.modal, ModalDialog::ManageDevices { .. }));
 
-    // While scanning, the hint is gone and `Triangle` does nothing.
     state.sync_in_progress = true;
     draw(&mut state);
     assert!(rects_of(&mut state, UiAction::Press(PadKey::Triangle)).is_empty());

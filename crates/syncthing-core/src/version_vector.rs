@@ -1,6 +1,3 @@
-//! BEP version vector arithmetic (`Vector { repeated Counter }`), as used by Syncthing to decide
-//! which side of a file change is newer, equal or concurrent.
-
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::bep::BepVersionCounter;
@@ -12,7 +9,6 @@ pub fn short_device_id(id: DeviceId) -> u64 {
     ])
 }
 
-/// `a >= b`: `a` is equal to or newer than `b` for every device counter.
 pub fn version_ge(a: &[BepVersionCounter], b: &[BepVersionCounter]) -> bool {
     b.iter().all(|cb| {
         cb.value == 0
@@ -21,7 +17,6 @@ pub fn version_ge(a: &[BepVersionCounter], b: &[BepVersionCounter]) -> bool {
     })
 }
 
-/// Element-wise maximum of two version vectors.
 pub fn version_merge(a: &[BepVersionCounter], b: &[BepVersionCounter]) -> Vec<BepVersionCounter> {
     let mut out = a.to_vec();
     for cb in b {
@@ -38,7 +33,6 @@ pub fn version_merge(a: &[BepVersionCounter], b: &[BepVersionCounter]) -> Vec<Be
     out
 }
 
-/// Records a local change by `short_id` (same rule as Syncthing: `max(current + 1, now)`).
 pub fn version_bump(v: &[BepVersionCounter], short_id: u64) -> Vec<BepVersionCounter> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

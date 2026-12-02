@@ -1,16 +1,10 @@
-//! `ScreensaverMotion`: bouncing of the OLED screensaver widget within the screen margins.
-//! Speeds and positions below are exact in binary floating point, so edges are asserted exactly.
-
 use vita_syncthing_app::domain::ScreensaverMotion;
 
-/// Screen of the PS Vita, and a widget of 100 x 50 pixels.
 const SCREEN_W: f32 = 960.0;
 const SCREEN_H: f32 = 544.0;
 const BOX_W: f32 = 100.0;
 const BOX_H: f32 = 50.0;
-/// Edge margin of `screensaver.rs` (12 px): the widget stays within `12..=max`.
 const MARGIN: f32 = 12.0;
-/// Largest top-left position on the right / bottom: 960 - 100 - 12 and 544 - 50 - 12.
 const MAX_X: f32 = 848.0;
 const MAX_Y: f32 = 482.0;
 
@@ -58,13 +52,11 @@ fn test_frames_are_applied_one_by_one() {
 
 #[test]
 fn test_right_edge_is_inclusive_of_the_limit() {
-    // Exactly on the limit: no bounce.
     let mut m = motion(847.0, 100.0, 1.0, 0.0);
     step(&mut m, 1);
     assert_eq!(m.x, MAX_X);
     assert_eq!(m.vx, 1.0);
 
-    // Beyond the limit: clamped and reflected.
     let mut m = motion(847.5, 100.0, 1.0, 0.0);
     step(&mut m, 1);
     assert_eq!(m.x, MAX_X);
@@ -73,13 +65,11 @@ fn test_right_edge_is_inclusive_of_the_limit() {
 
 #[test]
 fn test_left_edge_is_inclusive_of_the_margin() {
-    // Exactly on the margin: no bounce.
     let mut m = motion(13.0, 100.0, -1.0, 0.0);
     step(&mut m, 1);
     assert_eq!(m.x, MARGIN);
     assert_eq!(m.vx, -1.0);
 
-    // Beyond the margin: clamped and reflected.
     let mut m = motion(12.5, 100.0, -1.0, 0.0);
     step(&mut m, 1);
     assert_eq!(m.x, MARGIN);
@@ -102,7 +92,6 @@ fn test_top_and_bottom_edges_bounce_independently() {
 
 #[test]
 fn test_bounce_reverses_the_motion_on_following_frames() {
-    // 845 -> 847 -> 849 (bounces to 848, speed -2) -> 846.
     let mut m = motion(845.0, 100.0, 2.0, 0.0);
     step(&mut m, 2);
     assert_eq!((m.x, m.vx), (848.0, -2.0));
@@ -122,7 +111,6 @@ fn test_widget_stays_within_bounds_over_a_long_run() {
 
 #[test]
 fn test_margins_depend_on_the_widget_size() {
-    // A larger widget reaches its right edge sooner: the limit is screen - box - margin.
     let mut m = motion(700.0, 100.0, 1.0, 0.0);
     m.step(SCREEN_W, SCREEN_H, 200.0, BOX_H, 1);
     assert_eq!(m.x, 701.0, "700 + 1 is still within 960 - 200 - 12 = 748");

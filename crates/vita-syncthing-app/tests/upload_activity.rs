@@ -1,5 +1,3 @@
-//! `UploadActivity`: the "Uploading" state ends once no block was served for `UPLOAD_DISPLAY_GRACE`.
-
 use std::time::{Duration, Instant};
 
 use vita_syncthing_app::application::upload_activity::UPLOAD_DISPLAY_GRACE;
@@ -42,11 +40,9 @@ fn upload_state_lasts_until_exactly_one_grace_period_after_the_last_block() {
     assert!(!activity.update(&mut state, t0), "a block was just served");
     assert!(state.uploading);
 
-    // The grace period is inclusive: still uploading at its end.
     assert!(!activity.update(&mut state, t0 + UPLOAD_DISPLAY_GRACE));
     assert!(state.uploading);
 
-    // One millisecond later, the state ends and the screen must be redrawn.
     assert!(activity.update(
         &mut state,
         t0 + UPLOAD_DISPLAY_GRACE + Duration::from_millis(1)
@@ -63,11 +59,9 @@ fn new_blocks_restart_the_grace_period_and_quiet_calls_do_not() {
     state.blocks_uploaded = 1;
     activity.update(&mut state, t0);
 
-    // Quiet calls do not move the reference time.
     let almost = t0 + UPLOAD_DISPLAY_GRACE - Duration::from_millis(10);
     assert!(!activity.update(&mut state, almost));
 
-    // A block served just before the deadline restarts the countdown.
     state.blocks_uploaded = 2;
     state.uploading = true;
     assert!(!activity.update(&mut state, almost));

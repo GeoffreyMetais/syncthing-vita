@@ -1,5 +1,3 @@
-//! `.stignore` pattern filtering and `SendOnly` folder mode + Override Changes tests.
-
 mod common;
 
 use std::fs;
@@ -52,35 +50,28 @@ fn stignore_glob_double_star_negation_case_deletable_and_self_exclusion() {
 
     let m = IgnoreMatcher::load(&dir);
 
-    // `.stignore` itself is always ignored.
     assert!(m.is_ignored(".stignore"));
     assert!(m.is_ignored("sub/.stignore"));
 
-    // Negation `!important.tmp` precedes `*.tmp`.
     assert!(!m.is_ignored("important.tmp"));
     assert!(m.is_ignored("scratch.tmp"));
     assert!(m.is_ignored("sub/scratch.tmp"));
 
-    // `**` matches across directories.
     assert!(m.is_ignored("a/cache/x.bin"));
     assert!(m.is_ignored("cache/x.bin"));
 
-    // `(?i)` case-insensitive prefix.
     assert!(m.is_ignored("README.MD"));
     assert!(m.is_ignored("sub/ReadMe.md"));
 
-    // Root-anchored `/root_only.txt` only matches at root.
     assert!(m.is_ignored("root_only.txt"));
     assert!(!m.is_ignored("sub/root_only.txt"));
 
-    // `?` and `[abc]` character classes.
     assert!(m.is_ignored("cat.bin"));
     assert!(!m.is_ignored("boat.bin"));
     assert!(m.is_ignored("file1.dat"));
     assert!(m.is_ignored("file2.dat"));
     assert!(!m.is_ignored("file3.dat"));
 
-    // `#include` with `(?d)` deletable tracking.
     assert!(m.is_ignored("save.bak"));
     assert!(m.is_deletable("save.bak"));
     assert!(!m.is_deletable("scratch.tmp"));
@@ -136,7 +127,6 @@ fn stignore_skips_ignored_entries_in_scan_and_pull() {
     assert!(!names.contains(&".stignore"));
     assert!(!names.iter().any(|n| n.starts_with("ignored_dir")));
 
-    // Remote index announcing ignored files must neither download nor delete them.
     let remote = vec![
         BepFileInfo {
             name: "remote.tmp".to_owned(),
@@ -212,7 +202,6 @@ fn send_only_never_pulls_remote_changes_and_override_bumps_versions() {
         let peer_extra = conn.file("so", "remote_only.txt", b"extra-on-peer", 11);
         conn.send_index("so", vec![peer_shared, peer_extra], false);
 
-        // Wait for our initial Index (must NOT request any block from peer).
         let first_idx_payload = conn
             .wait_for(BepMessageType::Index, Duration::from_secs(3))
             .expect("initial Index from SendOnly");
@@ -224,10 +213,8 @@ fn send_only_never_pulls_remote_changes_and_override_bumps_versions() {
             .expect("shared.txt in initial Index");
         let local_ver_before = local_shared.versions.clone();
 
-        // Trigger Override Changes once the initial sync settled.
         ctrl_trigger.request_override("so");
 
-        // Wait for the IndexUpdate produced by Override Changes.
         let update_payload = conn
             .wait_for(BepMessageType::IndexUpdate, Duration::from_secs(3))
             .expect("IndexUpdate after override");
@@ -237,7 +224,6 @@ fn send_only_never_pulls_remote_changes_and_override_bumps_versions() {
             .iter()
             .find(|f| f.name == "shared.txt")
             .expect("shared.txt updated");
-        // Bumped version must cover remote version 10 and strictly advance past local_ver_before.
         assert_ne!(overridden_shared.versions, local_ver_before);
         assert!(overridden_shared.versions.iter().any(|c| c.value >= 10));
 
@@ -273,7 +259,6 @@ fn send_only_never_pulls_remote_changes_and_override_bumps_versions() {
     .expect("session");
     let received = peer.join();
 
-    // Never requested remote blocks, and local content is preserved untouched.
     assert!(!received.iter().any(|(t, _)| *t == BepMessageType::Request));
     assert_eq!(
         fs::read(folder_root.join("shared.txt")).unwrap(),

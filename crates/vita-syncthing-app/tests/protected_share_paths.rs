@@ -1,6 +1,3 @@
-//! Share folders that must never cover the app's own data (`ConfigRepository::is_protected_share_path`),
-//! the default share directory, and the `ux0:` directory listing used by the `Files` browser.
-
 mod common;
 
 use std::fs;
@@ -18,8 +15,6 @@ fn test_app_data_directory_and_its_parents_are_protected() {
     assert!(repo.is_protected_share_path("ux0:"));
     assert!(repo.is_protected_share_path("ux0:data"));
     assert!(repo.is_protected_share_path("ux0:data/syncthing"));
-    // Comparison ignores case, slash spelling and `.` components (PS Vita storage is
-    // case-insensitive).
     assert!(repo.is_protected_share_path("UX0:/Data/SyncThing/"));
     assert!(repo.is_protected_share_path("ux0:/data//./syncthing"));
 }
@@ -27,10 +22,8 @@ fn test_app_data_directory_and_its_parents_are_protected() {
 #[test]
 fn test_folders_inside_or_beside_the_data_directory_are_allowed() {
     let repo = repo();
-    // Inside the data directory: holds no seed nor configuration.
     assert!(!repo.is_protected_share_path("ux0:data/syncthing/sync/music"));
     assert!(!repo.is_protected_share_path("ux0:data/syncthing/shared"));
-    // Unrelated folders, including ones sharing a name prefix with the data directory.
     assert!(!repo.is_protected_share_path("ux0:music"));
     assert!(!repo.is_protected_share_path("ux0:user/00/savedata"));
     assert!(!repo.is_protected_share_path("ux0:data/syncthingx"));

@@ -1,6 +1,3 @@
-//! `AppState` view-model queries: D-pad focus slots, toasts, language selection, protocol log
-//! buffer, manual sync preparation and the device summary of a share.
-
 use syncthing_core::DeviceId;
 use vita_syncthing_app::domain::defaults::LOG_BUFFER_LINES;
 use vita_syncthing_app::domain::{
@@ -100,13 +97,13 @@ fn test_focus_slot_files_is_header_or_selected_row_column_zero() {
 fn test_focus_slot_settings_clamps_column_to_the_card_buttons() {
     let mut s = state_with_shares(0);
     s.active_tab = ActiveTab::Settings;
-    s.nav.row = SETTINGS_ROW_DEVICES; // two buttons: QR / ID and + Add Device
+    s.nav.row = SETTINGS_ROW_DEVICES;
     s.nav.col = 1;
     assert_eq!(s.focus_slot(), FocusSlot::RowAction { row: 1, col: 1 });
     s.nav.col = 5;
     assert_eq!(s.focus_slot(), FocusSlot::RowAction { row: 1, col: 1 });
 
-    s.nav.row = SETTINGS_ROW_LOG; // one button: Open
+    s.nav.row = SETTINGS_ROW_LOG;
     s.nav.col = 3;
     assert_eq!(
         s.focus_slot(),

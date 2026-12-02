@@ -1,6 +1,3 @@
-//! Pull planning: compares a peer's index with the local database, applies everything that
-//! needs no data transfer, and records completed downloads.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -19,9 +16,6 @@ use crate::storage::FsSyncStorage;
 use crate::version_vector::{short_device_id, version_ge, version_merge};
 
 impl FsSyncStorage {
-    /// Compares a peer's index with the local database and applies everything that needs no
-    /// data transfer (directory creation, deletions, symlinks, version merges, conflict copies).
-    /// Returns the files that must be downloaded.
     pub fn plan_pull(
         &self,
         folder_id: &str,
@@ -31,8 +25,6 @@ impl FsSyncStorage {
         self.plan_pull_with_progress(folder_id, own_id, remote, &mut || {})
     }
 
-    /// Same as [`Self::plan_pull`]; `on_progress` is called regularly while scanning and
-    /// planning so a session can keep its connection alive.
     pub fn plan_pull_with_progress(
         &self,
         folder_id: &str,
@@ -44,9 +36,6 @@ impl FsSyncStorage {
         let root = self.folder_root(folder_id);
         let ignore = IgnoreMatcher::load(&root);
         let send_only = self.is_folder_send_only(folder_id);
-        // Names that do not designate a plain entry inside the folder (or are ignored by
-        // `.stignore`) are skipped. Parents before children for creations; children before parents
-        // for deletions.
         let mut ordered: Vec<&BepFileInfo> = remote
             .iter()
             .filter(|rf| {
@@ -87,11 +76,9 @@ impl FsSyncStorage {
     ) {
         let is_symlink = rf.symlink_target.is_some();
         if is_symlink && !rf.deleted && !self.sync_symlinks() {
-            // Symlinks are unsupported on platforms such as PS Vita / FAT: skip safely without error.
             return;
         }
         let is_regular = !rf.deleted && !rf.is_dir && !is_symlink;
-        // The common case (nothing newer on the peer) is decided on a borrowed entry.
         if let Some(e) = db.entries.get(&rf.name) {
             if version_ge(&e.version, &rf.versions) {
                 if is_regular && e.content_equals(rf) {
@@ -140,7 +127,6 @@ impl FsSyncStorage {
             .as_ref()
             .is_some_and(|e| !version_ge(&rf.versions, &e.version));
         if concurrent {
-            // Conflict, resolved like Syncthing: a deletion always loses, then the newest wins.
             let e = local.as_ref().expect("concurrent implies a local entry");
             let remote_wins = match (e.deleted, rf.deleted) {
                 (true, false) => true,
@@ -148,7 +134,6 @@ impl FsSyncStorage {
                 _ => rf.modified_s > e.modified_s,
             };
             if !remote_wins {
-                // The peer resolves the same conflict in our favour and pulls our version.
                 return;
             }
             if !e.deleted && !e.is_dir && e.symlink_target.is_none() && path.is_file() {
@@ -167,7 +152,7 @@ impl FsSyncStorage {
 
         if rf.deleted {
             let Some(e) = local else {
-                return; // Never had it: nothing to delete.
+                return;
             };
             if !e.deleted {
                 let is_link = fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink());
@@ -193,7 +178,7 @@ impl FsSyncStorage {
                     }
                 };
                 if removed.is_err() && fs::symlink_metadata(&path).is_ok() {
-                    return; // Non-empty directory or locked file: retry on the next index.
+                    return;
                 }
                 plan.applied.push(format!("Deleted {}", rf.name));
             }
@@ -280,10 +265,7 @@ impl FsSyncStorage {
             return;
         }
 
-        // Regular file: the content may still match when the peer uses another block size.
         match self.find_outdated_blocks(folder_id, rf) {
-            // A local file with the right blocks but another length (trailing data) goes
-            // through a download too: it is fixed in the temp file, never in place.
             Ok(outdated) if outdated.is_empty() && has_len(&path, rf.size) => {
                 if !self.ignore_permissions() && !rf.no_permissions {
                     apply_posix_permissions(&path, rf.permissions);
@@ -295,7 +277,6 @@ impl FsSyncStorage {
         }
     }
 
-    /// Validates that `link_path` itself (not its target) resides strictly inside the folder root.
     fn is_link_path_inside_root(&self, folder_id: &str, link_path: &Path) -> bool {
         let root = self.folder_root(folder_id);
         let Ok(rel) = link_path.strip_prefix(&root) else {
@@ -337,8 +318,6 @@ impl FsSyncStorage {
         });
     }
 
-    /// Records a completed download of `rf` with the remote's version. The database is not
-    /// rewritten for every file: call [`Self::flush_folder_db`] once the downloads are over.
     pub fn record_downloaded(&self, folder_id: &str, own_id: DeviceId, rf: &BepFileInfo) {
         let path = self.resolve_safe_path(folder_id, &rf.name);
         if !self.ignore_permissions() && !rf.no_permissions {
@@ -354,7 +333,6 @@ impl FsSyncStorage {
         });
     }
 
-    /// Saves the pending database changes of `folder_id` (see [`Self::record_downloaded`]).
     pub fn flush_folder_db(&self, folder_id: &str) {
         flush_folder_db(&self.db_path(folder_id));
     }
@@ -389,12 +367,10 @@ fn create_or_replace_symlink(_target: &str, _dest: &Path) -> io::Result<()> {
     ))
 }
 
-/// Returns `true` if `path` is a regular file of exactly `size` bytes.
 fn has_len(path: &Path, size: i64) -> bool {
     fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == size.max(0) as u64)
 }
 
-/// `save.bin` -> `save.sync-conflict-<unix secs>-<device>.bin` (Syncthing-style conflict name).
 fn conflict_copy_path(path: &Path, short_id: u64) -> PathBuf {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)

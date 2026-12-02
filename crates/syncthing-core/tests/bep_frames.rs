@@ -1,5 +1,3 @@
-//! Pre-authentication `Hello` frames, post-`Hello` message framing and the BEP size constants.
-
 use std::io::{Cursor, ErrorKind, Read, Write};
 
 use syncthing_core::{
@@ -22,11 +20,11 @@ fn block_size_constants_are_exact() {
 fn hello_frame_has_exact_bytes() {
     let hello = BepHello::new("d", "c", "v");
     let mut expected = MAGIC.to_vec();
-    expected.extend_from_slice(&[0x00, 0x0B]); // payload length 11
-    expected.extend_from_slice(&[0x0A, 0x01, b'd']); // device_name
-    expected.extend_from_slice(&[0x12, 0x01, b'c']); // client_name
-    expected.extend_from_slice(&[0x1A, 0x01, b'v']); // client_version
-    expected.extend_from_slice(&[0x20, 0x03]); // num_connections = 3
+    expected.extend_from_slice(&[0x00, 0x0B]);
+    expected.extend_from_slice(&[0x0A, 0x01, b'd']);
+    expected.extend_from_slice(&[0x12, 0x01, b'c']);
+    expected.extend_from_slice(&[0x1A, 0x01, b'v']);
+    expected.extend_from_slice(&[0x20, 0x03]);
     assert_eq!(hello.encode_frame(), expected);
 }
 
@@ -80,12 +78,10 @@ fn hello_decode_rejects_bad_magic_short_and_truncated_frames() {
         ErrorKind::UnexpectedEof
     );
 
-    // Declared payload of 11 bytes, only 5 present: must be an error, not a panic.
     assert_eq!(
         BepHello::decode_frame(&hello[..11]).unwrap_err().kind(),
         ErrorKind::UnexpectedEof
     );
-    // Exactly the declared length decodes.
     assert!(BepHello::decode_frame(&hello).is_ok());
 }
 
@@ -100,7 +96,6 @@ fn hello_decode_payload_ignores_unknown_fields() {
     assert_eq!(hello.device_name, "");
 }
 
-/// Duplex stream: reads a canned peer reply and records everything written by the local side.
 struct Duplex {
     incoming: Cursor<Vec<u8>>,
     outgoing: Vec<u8>,
@@ -136,7 +131,6 @@ fn hello_exchange_sends_a_positive_nanosecond_timestamp() {
 
     let sent = BepHello::decode_frame(&stream.outgoing).unwrap();
     assert_eq!(sent.device_name, "PS-Vita");
-    // A Unix time in nanoseconds: far above 2020-01-01 (1.577e18 ns).
     assert!(
         sent.timestamp > 1_577_000_000_000_000_000,
         "timestamp {} is not a nanosecond clock",
@@ -162,7 +156,6 @@ fn hello_exchange_rejects_bad_peer_magic() {
 fn write_message_emits_exact_frame_layout() {
     let mut out = Vec::new();
     write_bep_message(&mut out, BepMessageType::Ping, &[1, 2]).unwrap();
-    // header length 2, header Ping (field 1 = 6), payload length 2, payload.
     assert_eq!(
         out,
         vec![0x00, 0x02, 0x08, 0x06, 0x00, 0x00, 0x00, 0x02, 1, 2]
@@ -184,7 +177,6 @@ fn read_message_roundtrips_written_frames() {
 
 #[test]
 fn read_message_decompresses_lz4_frames() {
-    // Header: type Ping (field 1 = 6), compression LZ4 (field 2 = 1).
     let lz4_payload = [0, 0, 0, 2, 0x20, b'h', b'i'];
     let mut frame = vec![0x00, 0x04, 0x08, 0x06, 0x10, 0x01];
     frame.extend_from_slice(&(lz4_payload.len() as u32).to_be_bytes());
@@ -194,7 +186,6 @@ fn read_message_decompresses_lz4_frames() {
     assert_eq!(payload, b"hi");
 }
 
-/// Builds a frame whose declared message length is `msg_len`, with `body` bytes after it.
 fn frame_with_length(msg_len: u32, body: &[u8]) -> Vec<u8> {
     let mut frame = vec![0x00, 0x02, 0x08, 0x06];
     frame.extend_from_slice(&msg_len.to_be_bytes());

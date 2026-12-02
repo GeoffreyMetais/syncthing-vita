@@ -1,6 +1,3 @@
-//! QR code device pairing: payload parsing, `quircs` decoding of a rendered QR code, scanner
-//! modal navigation and adding the scanned device.
-
 mod common;
 
 use common::{press, rects_of, tap_rect, temp_test_dir};
@@ -16,7 +13,6 @@ fn sample_device_id() -> String {
     DeviceId([7u8; 32]).to_syncthing_string()
 }
 
-/// Renders `text` as a QR code (4 px per module) centred on a white camera-sized frame.
 fn render_qr_frame(text: &str) -> Vec<u8> {
     let qr = QrCode::encode_text(text, QrCodeEcc::Medium).unwrap();
     let scale = 4;
@@ -46,7 +42,6 @@ fn test_extract_device_id_from_qr_payloads() {
         extract_device_id(&format!("syncthing://device/{}?name=pc", id)).as_deref(),
         Some(id.as_str())
     );
-    // Short IDs, random text and URLs without an ID are not accepted from a QR code
     assert_eq!(extract_device_id(&id[..7]), None);
     assert_eq!(extract_device_id("https://syncthing.net/"), None);
     assert_eq!(extract_device_id(""), None);
@@ -59,7 +54,6 @@ fn test_qr_decoder_reads_rendered_device_id() {
     let payloads = QrDecoder::new().decode(&frame, CAMERA_W, CAMERA_H);
     assert_eq!(payloads, vec![id]);
 
-    // Blank frame and short buffers decode to nothing
     let mut decoder = QrDecoder::new();
     assert!(decoder
         .decode(&vec![255u8; CAMERA_W * CAMERA_H], CAMERA_W, CAMERA_H)
@@ -86,7 +80,6 @@ fn test_scan_modal_opens_from_add_device_and_goes_back() {
     );
     assert!(state.is_scanning_qr());
 
-    // Camera errors are shown in the modal instead of closing it
     QrScanFlow::handle_event(
         &mut state,
         &repo,
@@ -112,7 +105,6 @@ fn test_scanned_device_id_adds_device_and_starts_sync() {
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
     QrScanFlow::open(&mut state, None);
 
-    // A QR code that is not a Device ID keeps the scanner open
     let cmd = QrScanFlow::handle_event(
         &mut state,
         &repo,
@@ -165,12 +157,10 @@ fn test_scan_qr_action_in_manage_devices_modal() {
         return_share_idx: Some(0),
     };
 
-    // `R` shortcut
     state.modal = manage;
     press(&mut state, &repo, BTN_R);
     assert_eq!(state.modal, scanning_share_0);
 
-    // `R · Scan QR` button at the bottom of the modal, and its hint in the bottom bar
     state.modal = manage;
     let scan = rects_of(&mut state, UiAction::Press(PadKey::R));
     assert_eq!(scan.len(), 2, "the dialog button and the hint");
@@ -180,7 +170,6 @@ fn test_scan_qr_action_in_manage_devices_modal() {
         assert_eq!(state.modal, scanning_share_0);
     }
 
-    // `+ Add by ID` button next to it still opens the ID form
     state.modal = manage;
     let add = rects_of(&mut state, UiAction::Press(PadKey::Square))[0];
     tap_rect(&mut state, &repo, add);
@@ -196,12 +185,10 @@ fn test_scan_qr_action_in_show_device_id_modal() {
         return_share_idx: None,
     };
 
-    // `R` shortcut
     state.modal = ModalDialog::ShowDeviceId;
     press(&mut state, &repo, BTN_R);
     assert_eq!(state.modal, scanning);
 
-    // `R · Scan QR` button next to `Add Remote Device`, and its hint in the bottom bar
     state.modal = ModalDialog::ShowDeviceId;
     let scan = rects_of(&mut state, UiAction::Press(PadKey::R));
     assert_eq!(scan.len(), 2, "the dialog button and the hint");
@@ -211,7 +198,6 @@ fn test_scan_qr_action_in_show_device_id_modal() {
         assert_eq!(state.modal, scanning);
     }
 
-    // `Add Remote Device` still opens the ID form
     state.modal = ModalDialog::ShowDeviceId;
     let add = rects_of(&mut state, UiAction::Press(PadKey::Square))[0];
     tap_rect(&mut state, &repo, add);
@@ -237,7 +223,6 @@ fn test_extract_device_id_finds_the_first_id_inside_longer_text() {
         Some(id.as_str()),
         "the first valid ID wins"
     );
-    // A token with one wrong character fails the Luhn check and is rejected.
     let mut bad = id.clone();
     let first = bad[..1].to_owned();
     bad.replace_range(0..1, if first == "A" { "B" } else { "A" });
@@ -282,7 +267,6 @@ fn test_scanner_events_outside_the_scanner_are_ignored_and_errors_are_kept() {
     let repo = ConfigRepository::new(&dir);
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
 
-    // Not in the scanner: no command, nothing changes.
     let cmd = QrScanFlow::handle_event(&mut state, &repo, Event::Payload(sample_device_id()));
     assert_eq!(cmd, UserCommand::None);
     assert!(state.device_id_input.is_empty());
@@ -299,7 +283,6 @@ fn test_scanner_events_outside_the_scanner_are_ignored_and_errors_are_kept() {
     assert_eq!(state.qr_camera_error.as_deref(), Some("no camera"));
     assert!(state.is_scanning_qr());
 
-    // A QR code that is not a device ID stays in the scanner with a toast.
     QrScanFlow::handle_event(&mut state, &repo, Event::Payload("hello".to_owned()));
     assert!(state.is_scanning_qr());
     assert_eq!(

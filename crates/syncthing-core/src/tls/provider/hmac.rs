@@ -1,5 +1,3 @@
-//! HMAC-SHA256 and HMAC-SHA384 providers for `rustls`.
-
 use digest::OutputSizeUser;
 use hmac::{KeyInit, Mac};
 use rustls::crypto::hmac::{Hmac, Key, Tag};

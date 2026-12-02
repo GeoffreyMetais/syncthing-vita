@@ -1,6 +1,3 @@
-//! Keeps a session with one configured device: dials its known addresses (configured, LAN,
-//! Global Discovery), then its relays, and retries.
-
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -16,7 +13,6 @@ use super::timing::{
     RETRY_AFTER_ERROR, RETRY_AFTER_SESSION, RETRY_AWAITING_PAIRING, RETRY_JITTER,
 };
 
-/// Resolves a configured address (`tcp://host:port` or `host:port`); `dynamic` gives nothing.
 pub fn resolve_configured(address: &str) -> Vec<SocketAddr> {
     let trimmed = address.trim();
     let host_port = trimmed.strip_prefix("tcp://").unwrap_or(trimmed);
@@ -38,7 +34,6 @@ pub fn jitter() -> Duration {
     RETRY_JITTER.mul_f64(f64::from(nanos % 1000) / 1000.0)
 }
 
-/// Candidate endpoints: direct ones first (configured, LAN, global), relays last.
 pub fn targets(ctx: &DaemonContext, peer: &KnownPeer) -> Vec<PeerEndpoint> {
     let mut direct: Vec<PeerEndpoint> = Vec::new();
     let mut relays: Vec<PeerEndpoint> = Vec::new();
@@ -72,7 +67,6 @@ pub fn targets(ctx: &DaemonContext, peer: &KnownPeer) -> Vec<PeerEndpoint> {
     direct
 }
 
-/// Looks the device up on the Global Discovery servers.
 fn global_lookup(ctx: &DaemonContext, peer: &KnownPeer) {
     let mut endpoints = Vec::new();
     for url in &ctx.options.lookup_servers {
@@ -101,7 +95,6 @@ pub fn label(ep: &PeerEndpoint) -> String {
     }
 }
 
-/// Dials `peer` until a stop is requested.
 pub fn run_dialer(ctx: Arc<DaemonContext>, peer: KnownPeer) {
     let mut last_lookup: Option<Instant> = None;
     let mut last_error = String::new();
@@ -188,7 +181,6 @@ pub fn run_dialer(ctx: Arc<DaemonContext>, peer: KnownPeer) {
     }
 }
 
-/// Logs a connection error, once until it changes.
 fn report_error(peer: &KnownPeer, ep: &PeerEndpoint, error: &str, last_error: &mut String) {
     let message = format!("Cannot sync with {} at {}: {error}", peer.name, label(ep));
     if message != *last_error {

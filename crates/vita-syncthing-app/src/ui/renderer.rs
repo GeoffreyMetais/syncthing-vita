@@ -1,6 +1,3 @@
-//! Top-level UI Renderer (`VitaUiRenderer`) owning `Gfx` and `VitaFramebuffer`.
-//! Dispatches rendering of `&AppState` across tabs, modals, toast notifications, and OLED screensaver.
-
 use crate::domain::defaults::ANIMATION_INTERVAL;
 use crate::domain::{ActiveTab, AppState, ModalDialog};
 use crate::infrastructure::VitaFramebuffer;
@@ -18,7 +15,6 @@ use crate::ui::screens::{
 use crate::ui::theme::UiTheme;
 use crate::ui::widgets::{draw_chrome, draw_toast};
 
-/// Owns the 2D software canvas (`Gfx`) and hardware framebuffer (`VitaFramebuffer`).
 pub struct VitaUiRenderer {
     fb: VitaFramebuffer,
     gfx: Gfx,
@@ -38,9 +34,6 @@ impl VitaUiRenderer {
         }
     }
 
-    /// Renders a frame from `state` and presents it to the PS Vita display on the next VBlank.
-    /// `elapsed_vblanks` is the number of display VBlanks since the previous frame; it keeps
-    /// animations at the same speed whatever the rendering frame rate (see `FramePacer`).
     pub fn render(&mut self, state: &mut AppState, elapsed_vblanks: u32) {
         if state.oled_saver_active {
             let steps = elapsed_vblanks.min(ANIMATION_INTERVAL);
@@ -52,17 +45,13 @@ impl VitaUiRenderer {
         self.fb.present(&self.gfx.pixels);
     }
 
-    /// Skips rendering for this VBlank: the previous frame stays on screen.
     pub fn idle(&mut self) {
         self.fb.wait_vblank();
     }
 }
 
-/// Draws the frame for `state` into `gfx` (no display access, so it also runs in host tests)
-/// and records its interactive elements in `state.hit_map`.
 pub fn draw_frame(gfx: &mut Gfx, state: &mut AppState) {
     let th = UiTheme::for_mode(state.theme_mode);
-    // The elements declared by this frame replace those of the previous one.
     let mut hits = std::mem::take(&mut state.hit_map);
     hits.clear();
     if state.active_tab == ActiveTab::FolderPicker {
@@ -76,7 +65,6 @@ pub fn draw_frame(gfx: &mut Gfx, state: &mut AppState) {
     }
 
     if let Some(view) = &state.log_view {
-        // The log viewer covers the whole screen, sidebar included.
         render_log_screen(gfx, &th, state, view, &mut hits);
     } else {
         draw_chrome(gfx, &th, state, &mut hits);
@@ -89,8 +77,6 @@ pub fn draw_frame(gfx: &mut Gfx, state: &mut AppState) {
         }
     }
 
-    // Draw active modal dialog on top of dimmed screen. Nothing of the page behind it is
-    // interactive while it is open.
     if state.modal != ModalDialog::None {
         hits.clear();
     }

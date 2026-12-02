@@ -17,10 +17,8 @@ fn test_indeterminate_init_progress_until_bytes_received() {
     let mut worker_rx = Some(rx);
     let peer = DeviceId([9; 32]);
 
-    // Before sync starts, progress is 0%.
     assert_eq!(state.progress_pct, Some(0));
 
-    // Connecting transitions to an indeterminate init step (`None`), not a fake percentage.
     tx.send(WorkerMsg::Progress {
         pct: None,
         status: UiText::ConnectingTo {
@@ -33,7 +31,6 @@ fn test_indeterminate_init_progress_until_bytes_received() {
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert_eq!(state.progress_pct, None);
 
-    // Peer 1 connects: still in indeterminate init / index exchange until bytes arrive.
     tx.send(WorkerMsg::SyncEvent(SyncEvent::PeerConnected {
         peer_addr: "192.168.1.67:22000".parse().unwrap(),
         peer_device_id: peer,
@@ -45,7 +42,6 @@ fn test_indeterminate_init_progress_until_bytes_received() {
     assert_eq!(state.progress_pct, None);
     assert_eq!(state.status_line, UiText::ExchangingIndex);
 
-    // Actual bytes received: progress reports real byte percentage (25% of 1000 bytes).
     tx.send(WorkerMsg::SyncEvent(SyncEvent::BlockDownloaded {
         folder: "vita-savedata".to_owned(),
         name: "save.bin".to_owned(),
@@ -57,7 +53,6 @@ fn test_indeterminate_init_progress_until_bytes_received() {
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert_eq!(state.progress_pct, Some(25));
 
-    // Offline Peer 2 retrying in the background must not reset progress or status.
     tx.send(WorkerMsg::Progress {
         pct: None,
         status: UiText::ConnectingTo {
@@ -70,7 +65,6 @@ fn test_indeterminate_init_progress_until_bytes_received() {
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert_eq!(state.progress_pct, Some(25));
 
-    // Peer 1 finishes its initial sync cycle (100%, session_connected = true).
     tx.send(WorkerMsg::SyncEvent(SyncEvent::SyncCycleCompleted {
         peer_device_id: peer,
         active_connections: 3,
@@ -85,7 +79,6 @@ fn test_indeterminate_init_progress_until_bytes_received() {
     assert_eq!(state.progress_pct, Some(100));
     assert!(state.session_connected);
 
-    // Offline Peer 2 retrying after sync completion must not regress progress or status.
     tx.send(WorkerMsg::Progress {
         pct: None,
         status: UiText::ConnectingTo {
@@ -124,7 +117,6 @@ fn test_sidebar_ready_only_once_the_session_is_connected_and_idle() {
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert!(state.is_sync_ready());
 
-    // A new transfer leaves the Ready state.
     tx.send(WorkerMsg::SyncEvent(SyncEvent::BlockDownloaded {
         folder: "vita-savedata".to_owned(),
         name: "save.bin".to_owned(),
@@ -136,7 +128,6 @@ fn test_sidebar_ready_only_once_the_session_is_connected_and_idle() {
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert!(!state.is_sync_ready());
 
-    // The worker ending (session dropped) shows the last session again, not Ready.
     tx.send(WorkerMsg::Finished {
         summary: UiText::SyncFinished,
         allow_auto_reconnect: true,
@@ -168,7 +159,6 @@ fn test_serving_blocks_in_a_ready_session_is_shown_as_uploading_then_ready() {
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert_eq!(state.sync_activity(), SyncActivity::Ready);
 
-    // The peer requests a block: uploading, never "idle" with a stale 100%.
     tx.send(WorkerMsg::SyncEvent(SyncEvent::BlockUploaded {
         folder: "vita-savedata".to_owned(),
         name: "save.bin".to_owned(),
@@ -180,17 +170,14 @@ fn test_serving_blocks_in_a_ready_session_is_shown_as_uploading_then_ready() {
     assert!(!uploads.update(&mut state, start));
     assert_eq!(state.sync_activity(), SyncActivity::Uploading);
 
-    // Still uploading within the grace period...
     assert!(!uploads.update(&mut state, start + UPLOAD_DISPLAY_GRACE));
     assert_eq!(state.sync_activity(), SyncActivity::Uploading);
 
-    // ...then back to Ready once the peer stopped requesting blocks.
     let later = start + UPLOAD_DISPLAY_GRACE + Duration::from_secs(1);
     assert!(uploads.update(&mut state, later));
     assert_eq!(state.sync_activity(), SyncActivity::Ready);
     assert!(!uploads.update(&mut state, later));
 
-    // A download takes precedence over serving blocks.
     for event in [
         SyncEvent::BlockUploaded {
             folder: "vita-savedata".to_owned(),
@@ -211,7 +198,6 @@ fn test_serving_blocks_in_a_ready_session_is_shown_as_uploading_then_ready() {
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert_eq!(state.sync_activity(), SyncActivity::Downloading);
 
-    // The worker ending clears every activity.
     tx.send(WorkerMsg::Finished {
         summary: UiText::SyncFinished,
         allow_auto_reconnect: true,
@@ -238,7 +224,6 @@ fn test_off_lan_configured_peers_do_not_stay_stuck_syncing() {
     );
     assert!(state.has_configured_peers());
 
-    // Manual sync / worker start with configured peers but no live session stays Idle until a peer connects.
     state.prepare_manual_sync();
     assert!(!state.sync_in_progress);
     assert_eq!(state.sync_activity(), SyncActivity::Idle);
@@ -258,7 +243,6 @@ fn test_off_lan_configured_peers_do_not_stay_stuck_syncing() {
     assert!(!state.sync_in_progress);
     assert_eq!(state.sync_activity(), SyncActivity::Idle);
 
-    // Once a peer actually connects, sync_in_progress becomes true; if it drops mid-sync, it clears.
     tx.send(WorkerMsg::SyncEvent(SyncEvent::PeerConnected {
         peer_addr: "192.168.1.67:22000".parse().unwrap(),
         peer_device_id: peer,
@@ -348,8 +332,6 @@ fn session_ended(peer: DeviceId) -> WorkerMsg {
     })
 }
 
-/// The app is "Ready" only while at least one peer session is established: once the last one
-/// ended it is offline again, and a reconnecting peer's status is displayed.
 #[test]
 fn test_session_connected_follows_the_connected_peers() {
     let repo = ConfigRepository::new(&common::temp_test_dir("sync-coordinator-disconnect"));
@@ -363,20 +345,17 @@ fn test_session_connected_follows_the_connected_peers() {
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert_eq!(state.sync_activity(), SyncActivity::Ready);
 
-    // One of two peers leaves: still connected.
     tx.send(session_ended(nas)).unwrap();
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert!(state.session_connected);
     assert!(matches!(state.status_line, UiText::SyncSummary { .. }));
 
-    // The last one leaves: offline, not "Ready".
     tx.send(session_ended(mac)).unwrap();
     SyncCoordinator::process_worker_messages(&mut state, &repo, &mut worker_rx);
     assert!(!state.session_connected);
     assert_eq!(state.sync_activity(), SyncActivity::Idle);
     assert_eq!(state.status_line, UiText::WaitingForLan);
 
-    // The reconnection attempt is shown.
     let connecting = UiText::ConnectingTo {
         name: "Mac".to_owned(),
         addr: "192.168.1.39:22000".to_owned(),

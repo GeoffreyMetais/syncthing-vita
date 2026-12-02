@@ -1,5 +1,3 @@
-//! `id`: prints this device's ID.
-
 use std::io;
 use std::path::Path;
 

@@ -1,5 +1,3 @@
-//! English (`en`) string catalog for VitaSyncthing.
-
 use super::{Messages, Strings};
 use crate::domain::Language;
 
@@ -7,7 +5,6 @@ pub static STRINGS_EN: Strings = Strings {
     messages: &MESSAGES_EN,
     language: Language::English,
 
-    // Common Actions
     action_cancel: "Cancel",
     action_save: "Save",
     action_delete: "Delete",
@@ -43,7 +40,6 @@ pub static STRINGS_EN: Strings = Strings {
     action_hide_keyboard: "Hide Keyboard",
     action_backspace: "Backspace",
 
-    // Status Badges & Chips
     status_ready: "Ready",
     status_offline: "Offline",
     status_syncing: "Syncing",
@@ -54,7 +50,6 @@ pub static STRINGS_EN: Strings = Strings {
     share_mode_read_only: "Read only",
     share_mode_send_only: "Send Only",
 
-    // Navigation & Sidebar
     tab_overview: "Overview",
     tab_files: "Files",
     tab_settings: "Settings",
@@ -66,7 +61,6 @@ pub static STRINGS_EN: Strings = Strings {
     protocol_tls: "BEP/1.0 TLS 1.3",
     protocol_discovery: "UDP 21027...",
 
-    // Controller Hints
     hint_navigate: "Navigate",
     hint_select: "Select",
     hint_toggle: "Toggle",
@@ -96,25 +90,21 @@ pub static STRINGS_EN: Strings = Strings {
     hint_confirm_add: "Confirm & Add",
     hint_type_key: "Type Key",
 
-    // Screen 1: Dashboard (Overview)
     dashboard_title: "Overview",
     hero_this_device: "This device",
     hero_device_name: "PlayStation Vita",
     hero_device_id_label: "Device ID",
 
-    // Screen 2: Shared Folders
     msg_no_shares: "No shared folders configured yet",
     msg_no_shares_hint_1:
         "Press Triangle (New Share) to create a share on your PS Vita and link a device,",
     msg_no_shares_hint_2: "or tap the sync card to import folders shared by a remote peer.",
 
-    // Screen 3: Files & Folder Picker
     picker_title_create: "Share a Folder",
     picker_subtitle_create: "Select a folder to share it, open it to browse its subfolders",
     picker_title_choose: "Choose Target Folder",
     picker_default_share: "Default share",
 
-    // Screen 4: Settings & Protocol Log
     settings_title: "Settings & Log",
     settings_subtitle: "Display & BEP/1.0",
     settings_sec_display: "DISPLAY AND OLED SAVER",
@@ -132,7 +122,6 @@ pub static STRINGS_EN: Strings = Strings {
     settings_language_system: "System default",
     action_change_language: "Change Language",
 
-    // Log viewer
     logs_title: "Log",
     logs_scope_session: "This session",
     logs_scope_history: "Full history · syncthing.log",
@@ -143,16 +132,13 @@ pub static STRINGS_EN: Strings = Strings {
     hint_older: "Older",
     hint_newer: "Newer",
 
-    // Screensaver
     saver_wake_hint: "Touch screen or press any button to wake",
 
-    // Modals: Create Share
     modal_create_share_title: "Create New Share",
     modal_create_share_subtitle:
         "Choose a PS Vita folder preset or browse ux0: to create a new Syncthing share",
     modal_create_share_browse_sub: "Open the interactive ux0: directory browser",
 
-    // Modals: Manage Devices
     modal_manage_devices_default_title: "Share",
     modal_manage_devices_subtitle_incomplete:
         "Link at least one device to finish creating this share",
@@ -163,7 +149,6 @@ pub static STRINGS_EN: Strings = Strings {
     modal_manage_devices_empty_hint:
         "Press Square (Add by ID) to enter a Short/Full ID, or Triangle to scan LAN.",
 
-    // Modals: Add Device
     modal_add_device_title: "Add Remote Device by ID",
     modal_add_device_subtitle:
         "Enter the 7-character Short ID (recommended) or full 56-character Syncthing Device ID",
@@ -175,20 +160,17 @@ pub static STRINGS_EN: Strings = Strings {
     modal_add_device_name_empty: "(tap to enter name)",
     modal_add_device_confirm: "Add Device",
 
-    // Modals: Confirm Delete
     modal_delete_share_title: "Delete this share?",
     modal_delete_share_subtitle: "The folder stops synchronizing with all linked devices",
     modal_delete_share_decline_hint:
         "Peers' offers of it are declined (undo in Settings · Clear Declined).",
 
-    // Modals: Confirm Revert (read-only share)
     action_revert: "Revert",
     modal_revert_title: "Revert local changes?",
     modal_revert_subtitle: "The peers' version replaces the PS Vita's",
     modal_revert_added_hint: "Files added on the PS Vita are deleted.",
     modal_revert_restored_hint: "Edited or deleted files are downloaded again.",
 
-    // Modals: Confirm Quit
     modal_quit_title: "Quit VitaSync?",
     modal_quit_subtitle: "Confirm whether to close the application and return to LiveArea",
     modal_quit_syncing_warn: "A BEP/1.0 synchronization is currently in progress.",
@@ -196,7 +178,6 @@ pub static STRINGS_EN: Strings = Strings {
     modal_quit_idle_ready: "Are you sure you want to exit VitaSync?",
     modal_quit_idle_hint: "All share configurations and device settings are saved on ux0:.",
 
-    // Modals: Device ID
     modal_device_id_title: "PS Vita Syncthing Device ID",
     modal_device_id_subtitle:
         "Scan this QR code in Syncthing (Add Remote Device) or enter the 56-character ID",
@@ -208,23 +189,19 @@ pub static STRINGS_EN: Strings = Strings {
     modal_device_id_scan_hint:
         "On phone/PC: Syncthing > Devices > Add Device > Tap QR icon to scan",
 
-    // Modals: Folder Offer
     modal_folder_offer_title: "New shared folder",
     modal_folder_offer_hint:
         "Accept to pick a folder on ux0:. Nothing syncs until you enable the share.",
 
-    // Modals: Device Offer
     modal_device_offer_title: "New device request",
     modal_device_offer_hint:
         "Accepting lets this device connect and offer shared folders to this PS Vita.",
     modal_device_offer_via_relay: "a Syncthing relay",
 
-    // Modals: Scan QR
     modal_scan_qr_title: "Scan Device ID QR Code",
     modal_scan_qr_subtitle: "Syncthing GUI: Actions > Show ID, then aim the rear camera at it",
 };
 
-/// EN templates for `UiText` messages.
 pub static MESSAGES_EN: Messages = Messages {
     ready_tap_sync_card: "Ready · Tap the sync card to synchronize",
     ready_manual_pairing: "Ready (manual LAN pairing)",

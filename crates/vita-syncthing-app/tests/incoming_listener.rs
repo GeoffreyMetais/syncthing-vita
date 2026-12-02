@@ -94,7 +94,6 @@ fn incoming_unknown_peer_emits_device_offered_once_with_ip_only() {
     let srv_handle = thread::spawn(move || run_tcp_listener(listener, ctx));
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
 
-    // First dial from unknown peer: server must emit DeviceOffered with IP-only address.
     let cli_storage = FsSyncStorage::new(&cli_dir);
     let cli_hello = BepHello::new("Unknown", "syncthing-cli", "0.1.0");
     let params = SessionParams {
@@ -122,7 +121,6 @@ fn incoming_unknown_peer_emits_device_offered_once_with_ip_only() {
     assert_eq!(offer.1, "127.0.0.1");
     assert!(!offer.2);
 
-    // Second dial from the same unknown peer must be suppressed by UnknownDeviceLog.
     let _ = connect_and_sync(&params, addr, |_| {});
     let duplicate = wait_for_msg(&rx, Duration::from_millis(400), |msg| match msg {
         WorkerMsg::DeviceOffered { .. } => Some(()),

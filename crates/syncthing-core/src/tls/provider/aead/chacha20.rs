@@ -1,5 +1,3 @@
-//! ChaCha20-Poly1305 AEAD for TLS 1.3 and TLS 1.2.
-
 use chacha20poly1305::{AeadInPlace, KeyInit, KeySizeUser};
 use rustls::crypto::cipher::{
     self, AeadKey, InboundOpaqueMessage, InboundPlainMessage, Iv, KeyBlockShape, MessageDecrypter,

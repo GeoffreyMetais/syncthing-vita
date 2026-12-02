@@ -1,6 +1,3 @@
-//! TLS 1.3 client side (`tls::client`, `tls::BepTlsStream`): the BEP ID probe, ALPN
-//! negotiation of outgoing streams, and the buffered writes of a wrapped stream.
-
 mod common;
 
 use std::io::{Read, Write};
@@ -18,7 +15,6 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 #[test]
 fn probe_returns_the_device_id_of_a_bep_peer() {
     let server = spawn_tls_server(test_identity(0x81), BEP_ALPN, false, |stream| {
-        // Stays up until the probe closes its side.
         let mut byte = [0u8; 1];
         let _ = stream.read(&mut byte);
     });
@@ -45,7 +41,6 @@ fn probe_of_a_plain_http_server_finds_no_device_id() {
 #[test]
 fn outgoing_streams_negotiate_the_requested_alpn() {
     let server = spawn_tls_server(test_identity(0x82), b"bep-relay", false, |stream| {
-        // The first read drives the server handshake and returns the client's byte.
         let mut byte = [0u8; 1];
         let _ = stream.read(&mut byte);
         stream.conn.alpn_protocol().map(<[u8]>::to_vec)
@@ -56,7 +51,6 @@ fn outgoing_streams_negotiate_the_requested_alpn() {
     let (mut stream, _) =
         open_tls_stream_with_alpn(&test_identity(0x83), addr, b"bep-relay", None, TIMEOUT)
             .expect("TLS stream");
-    // The client handshake starts with the first write.
     stream.write_all(b"x").expect("write");
     stream.flush().expect("flush");
     drop(stream);
@@ -68,7 +62,6 @@ fn outgoing_streams_negotiate_the_requested_alpn() {
 fn a_bep_stream_is_a_client_stream_and_flushes_its_writes() {
     let server = spawn_tls_server(test_identity(0x84), BEP_ALPN, false, |stream| {
         let mut received = [0u8; 5];
-        // The client's bytes arrive as a whole TLS record: the read completes.
         stream.read_exact(&mut received).map(|()| received)
     });
     let addr = format!("127.0.0.1:{}", server.port)
@@ -88,8 +81,6 @@ fn a_bep_stream_is_a_client_stream_and_flushes_its_writes() {
 
 #[test]
 fn a_flush_reports_output_the_stalled_peer_never_took() {
-    // The server completes the handshake, then stops reading: the socket buffers fill up and
-    // a write leaves TLS output pending (its timeout error is ignored by `write`).
     let server = spawn_tls_server(test_identity(0x86), BEP_ALPN, false, |stream| {
         let mut byte = [0u8; 1];
         let _ = stream.read(&mut byte);

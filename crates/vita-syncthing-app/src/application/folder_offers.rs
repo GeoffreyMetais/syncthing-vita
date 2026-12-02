@@ -1,7 +1,3 @@
-//! Folder offers received from remote devices (`FolderOfferService`): a folder shared by a peer in
-//! its `ClusterConfig` only becomes a share once the user accepts it. Declined offers are
-//! remembered in `ignored_folders.cfg` so they are never prompted again.
-
 use syncthing_core::DeviceId;
 
 use crate::application::{FolderBrowser, ShareService};
@@ -14,11 +10,6 @@ use crate::infrastructure::ConfigRepository;
 pub struct FolderOfferService;
 
 impl FolderOfferService {
-    /// Handles a folder listed in `peer_device_id`'s `ClusterConfig`.
-    ///
-    /// Shares already linked to the peer only get their label refreshed. Anything else (a new
-    /// folder, a deleted share, or a share not linked to this peer) is queued as an offer the user
-    /// must accept, unless the user declined it before.
     pub fn receive(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -66,7 +57,6 @@ impl FolderOfferService {
         ShareService::log_event(state, repo, &msg);
     }
 
-    /// Opens the `FolderOffer` modal for the next pending offer when no other modal is open.
     pub fn prompt_next(state: &mut AppState) {
         if state.modal != ModalDialog::None {
             return;
@@ -76,8 +66,6 @@ impl FolderOfferService {
         }
     }
 
-    /// Accepts `folder_offers[offer_idx]`: links the peer to the share (created paused if new) and
-    /// opens the `Files` browser so the user picks where the folder is stored on the PS Vita.
     pub fn accept(state: &mut AppState, repo: &ConfigRepository, offer_idx: usize) {
         state.modal = ModalDialog::None;
         if offer_idx >= state.folder_offers.len() {
@@ -136,7 +124,6 @@ impl FolderOfferService {
         }
     }
 
-    /// Declines `folder_offers[offer_idx]` for good (persisted in `ignored_folders.cfg`).
     pub fn decline(state: &mut AppState, repo: &ConfigRepository, offer_idx: usize) {
         state.modal = ModalDialog::None;
         if offer_idx >= state.folder_offers.len() {
@@ -152,8 +139,6 @@ impl FolderOfferService {
         ShareService::log_event(state, repo, &msg);
     }
 
-    /// Registers `folder_id` as declined for each of `devices` (persisted in `ignored_folders.cfg`)
-    /// and drops their pending offers of it, so these peers never bring the folder back unasked.
     pub fn ignore(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -179,7 +164,6 @@ impl FolderOfferService {
         repo.save_ignored_folders(&state.ignored_folders);
     }
 
-    /// Postpones `folder_offers[offer_idx]` until the app restarts.
     pub fn later(state: &mut AppState, offer_idx: usize) {
         state.modal = ModalDialog::None;
         if let Some(offer) = state.folder_offers.get_mut(offer_idx) {
@@ -187,9 +171,6 @@ impl FolderOfferService {
         }
     }
 
-    /// Forgets every declined folder offer (`ignored_folders.cfg`) so peers can offer them again.
-    /// The session is restarted so peers resend their `ClusterConfig` right away.
-    /// Returns the number of cleared entries.
     pub fn clear_declined(state: &mut AppState, repo: &ConfigRepository) -> usize {
         let count = state.ignored_folders.len() + state.ignored_devices.len();
         if count == 0 {
@@ -215,7 +196,6 @@ impl FolderOfferService {
         count
     }
 
-    /// Display name of `device_id` (known name or short ID).
     pub fn device_name(state: &AppState, device_id: &DeviceId) -> String {
         state
             .devices
@@ -225,7 +205,6 @@ impl FolderOfferService {
             .unwrap_or_else(|| format!("Device {}", device_id.short()))
     }
 
-    /// Preset path for well-known folder IDs, otherwise `<base_data_dir>/sync/<folder_id>`.
     fn default_target(repo: &ConfigRepository, folder_id: &str) -> String {
         NEW_SHARE_TEMPLATES
             .iter()

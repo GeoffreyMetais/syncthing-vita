@@ -1,6 +1,3 @@
-//! Syncthing peer certificate verification: there is no CA, a peer is identified by the
-//! SHA-256 of its self-signed certificate (its `DeviceId`).
-
 use std::sync::{Arc, Mutex};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -13,11 +10,8 @@ use sha2::{Digest, Sha256};
 
 use crate::device_id::DeviceId;
 
-/// Shared slot where the verifier records the `DeviceId` of the certificate presented by the peer.
 pub type ObservedDeviceId = Arc<Mutex<Option<DeviceId>>>;
 
-/// Identifies a peer by the SHA-256 of its certificate: fails if it does not match
-/// `expected` (prefix matching is supported for shortened IDs), records it in `observed`.
 fn check_peer_certificate(
     end_entity: &CertificateDer<'_>,
     expected: Option<DeviceId>,
@@ -41,8 +35,6 @@ fn check_peer_certificate(
     Ok(())
 }
 
-/// Accepts any self-signed peer certificate, optionally pinned to an expected `DeviceId`
-/// (prefix matching is supported for shortened, user-entered IDs), and records the observed ID.
 #[derive(Debug)]
 pub struct SyncthingServerVerifier {
     provider: Arc<CryptoProvider>,
@@ -116,9 +108,6 @@ impl ServerCertVerifier for SyncthingServerVerifier {
     }
 }
 
-/// Server side of [`SyncthingServerVerifier`]: requires a client certificate (Syncthing peers
-/// always present one), accepts any self-signed one and records its `DeviceId`. Whether that
-/// device is welcome is the application's decision, once the handshake told it who it is.
 #[derive(Debug)]
 pub struct SyncthingClientVerifier {
     provider: Arc<CryptoProvider>,
@@ -184,8 +173,6 @@ impl ClientCertVerifier for SyncthingClientVerifier {
     }
 }
 
-/// Server verifier of [`super::https`]: a certificate whose SHA-256 is the pinned `DeviceId`
-/// is accepted as is; any other one goes through the regular public-root verification.
 #[derive(Debug)]
 pub struct PinnedOrWebPkiVerifier {
     pinned_id: Option<DeviceId>,

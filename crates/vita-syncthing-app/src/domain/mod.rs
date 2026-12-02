@@ -1,6 +1,3 @@
-//! Domain Layer: Pure business entities, value objects, and application state.
-//! Zero dependencies on filesystem I/O, network sockets, PS Vita FFI, or 2D rendering.
-
 pub mod app_state;
 pub mod defaults;
 pub mod folder_picker;

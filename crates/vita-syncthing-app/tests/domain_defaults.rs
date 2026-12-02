@@ -1,6 +1,3 @@
-//! Pins the tunable values of `domain/defaults.rs`: a change must be deliberate, and derived
-//! constants (`3 * VBLANK_HZ`, `LOG_MAX_BYTES`) must keep their meaning.
-
 use std::time::Duration;
 use vita_syncthing_app::domain::defaults::*;
 

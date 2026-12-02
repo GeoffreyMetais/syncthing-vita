@@ -1,6 +1,3 @@
-//! Application state (`AppState`) holding all domain, navigation, and view-model state
-//! independently of the 2D renderer or hardware framebuffer.
-
 use syncthing_core::DeviceId;
 
 use crate::domain::defaults::LOG_BUFFER_LINES;
@@ -19,42 +16,27 @@ use crate::domain::screensaver::ScreensaverMotion;
 use crate::domain::scroll_window;
 use crate::domain::ui_text::UiText;
 
-/// Pure application state for PS Vita Syncthing.
-/// All UI screens and modals read `&AppState` without performing I/O or mutating business rules.
 pub struct AppState {
     pub theme_mode: ThemeMode,
-    /// Language actually displayed: `language_pref` resolved against `system_language`.
     pub language: Language,
-    /// Language chosen in Settings (`language.cfg`), defaulting to the system language.
     pub language_pref: LanguagePreference,
-    /// Language detected from the PS Vita system settings.
     pub system_language: Language,
     pub active_tab: ActiveTab,
-    /// D-pad focus (sidebar or page element).
     pub nav: NavState,
-    /// Interactive elements of the frame on screen, declared by the UI while drawing it.
     pub hit_map: HitMap,
-    /// `Files` tab folder browser (mode, browsed directory, rows, selection, scroll).
     pub picker: FolderPicker,
     pub modal: ModalDialog,
     pub oled_saver_active: bool,
-    /// Position and speed of the bouncing OLED screensaver widget.
     pub saver: ScreensaverMotion,
     pub sync_in_progress: bool,
-    /// True while blocks are being served to a peer (set on every `BlockUploaded`, cleared by
-    /// `application::UploadActivity` once no block was served for `UPLOAD_DISPLAY_GRACE`).
     pub uploading: bool,
     pub vita_device_id: String,
     pub peer_label: UiText,
     pub folder_label: UiText,
     pub status_line: UiText,
     pub current_file: UiText,
-    /// `None` while initializing / connecting (indeterminate); `Some(0..=100)` once bytes are transferred or sync completes.
     pub progress_pct: Option<u32>,
-    /// VBlank tick counter used to animate the indeterminate progress bar.
     pub progress_anim_tick: u32,
-    /// VBlanks left before the open `ManageDevices` dialog scans the LAN (`None`: no scan
-    /// planned). See `application::DevicesScan`.
     pub devices_scan_countdown: Option<u32>,
     pub files_up_to_date: usize,
     pub files_downloaded: usize,
@@ -62,58 +44,30 @@ pub struct AppState {
     pub bytes_transferred: u64,
     pub shares: Vec<ShareConfigEntry>,
     pub devices: Vec<KnownDevice>,
-    /// Peers discovered passively on the LAN (UDP 21027) that have NOT been manually linked/paired by the user.
     pub unpaired_lan_peers: Vec<DeviceId>,
-    /// True while a persistent `1+2` BEP/1.0 connection is active in the background.
     pub session_connected: bool,
-    /// Peers with an established persistent session (`session_connected` while not empty).
     pub connected_peers: ConnectedPeers,
-    /// Peers in their initial sync phase (the CPU runs at full speed meanwhile).
     pub initial_sync: InitialSyncPeers,
-    /// True when automatic background reconnection is permitted (disabled when a peer is awaiting manual pairing).
     pub auto_reconnect_enabled: bool,
-    /// Incremented on every data transfer or applied remote change (downloads, uploads, deletions).
-    /// Lets the composition root detect transfer activity without the domain knowing about time.
     pub transfer_activity: u64,
-    /// True when share/device configuration was modified and the background session should reload once modals close.
     pub config_dirty: bool,
-    /// Folder IDs explicitly created, enabled, or linked to a device by the user during this session
-    /// that should be advertised as new folder offers in the next BEP `ClusterConfig`.
     pub pending_folder_offers: Vec<String>,
-    /// Read-only shares whose local changes the user asked to revert, waiting to be handed to
-    /// the running sync worker.
     pub pending_reverts: Vec<String>,
-    /// Folder ID of a share being created: it is discarded unless a device gets linked before
-    /// the `ManageDevices` modal closes.
     pub pending_share_creation: Option<String>,
-    /// Folders remote devices offered in their `ClusterConfig`, waiting for the user's consent.
     pub folder_offers: Vec<FolderOffer>,
-    /// Folder offers the user declined (persisted in `ignored_folders.cfg`).
     pub ignored_folders: Vec<IgnoredFolder>,
-    /// Unknown remote devices that attempted to connect, waiting for the user's consent.
     pub device_offers: Vec<DeviceOffer>,
-    /// Incoming devices the user declined (persisted in `ignored_devices.cfg`).
     pub ignored_devices: Vec<DeviceId>,
     pub selected_share_idx: usize,
-    /// First share of the `Overview` list window, as last scrolled; read it through
-    /// `first_visible_share`, which keeps the selected share visible.
     pub share_top_idx: usize,
-    /// Rows already scrolled by the touch drag in progress (`ScrollTarget` lists).
     pub drag_scrolled_rows: i32,
-    /// Protocol log lines of this session, oldest first (last `LOG_BUFFER_LINES`).
     pub logs: Vec<String>,
-    /// Full-screen log viewer, open over `Settings` (`None`: closed).
     pub log_view: Option<LogView>,
     pub toast_msg: Option<(UiText, u32)>,
-    /// Current text buffer in the `AddDeviceById` modal (updated by PS Vita `SceIme` or keypad).
     pub device_id_input: String,
-    /// True while the native PS Vita System Keyboard (`SceIme`) overlay is active.
     pub ime_active: bool,
-    /// True when the on-screen fallback Base32 keypad (`Virtual Keyboard`) is shown in `AddDeviceById`.
     pub fallback_keypad_visible: bool,
-    /// Latest rear-camera frame shown while `ModalDialog::ScanDeviceQr` is open.
     pub qr_preview: CameraPreview,
-    /// Camera failure reported while scanning (e.g. PlayStation TV has no camera).
     pub qr_camera_error: Option<String>,
 }
 
@@ -179,21 +133,18 @@ impl AppState {
         }
     }
 
-    /// The sync worker stopped or is being replaced: no session remains.
     pub fn reset_sessions(&mut self) {
         self.session_connected = false;
         self.connected_peers.clear();
         self.initial_sync.clear();
     }
 
-    /// Returns `true` if `device_id` was only passively discovered on LAN and not yet approved by the user.
     pub fn is_unpaired_lan_peer(&self, device_id: &DeviceId) -> bool {
         self.unpaired_lan_peers
             .iter()
             .any(|id| id.matches_peer(device_id))
     }
 
-    /// Returns the list of user-approved/linked `KnownDevice`s eligible for BEP/1.0 connection.
     pub fn approved_devices(&self) -> Vec<KnownDevice> {
         self.devices
             .iter()
@@ -205,10 +156,6 @@ impl AppState {
             .collect()
     }
 
-    /// Devices eligible for BEP/1.0 synchronization right now:
-    /// - when shares exist, only approved devices linked to at least one enabled share;
-    /// - when no shares exist yet, all approved devices (so newly paired devices can still send
-    ///   folder offers).
     pub fn sync_peers(&self) -> Vec<KnownDevice> {
         let approved = self.approved_devices();
         if self.shares.is_empty() {
@@ -224,19 +171,14 @@ impl AppState {
             .collect()
     }
 
-    /// Returns `true` if at least one peer has been manually added or linked to a share.
     pub fn has_configured_peers(&self) -> bool {
         !self.approved_devices().is_empty()
     }
 
-    /// True once a persistent session is connected and its sync cycle completed: every
-    /// linked peer is up to date and nothing is transferring (sidebar card shows "Ready").
     pub fn is_sync_ready(&self) -> bool {
         self.session_connected && !self.sync_in_progress
     }
 
-    /// What the sync engine is doing right now, as shown by the sidebar transfer card and the
-    /// OLED screensaver (a download takes precedence over serving blocks).
     pub fn sync_activity(&self) -> SyncActivity {
         if self.sync_in_progress {
             SyncActivity::Downloading
@@ -249,39 +191,32 @@ impl AppState {
         }
     }
 
-    /// Marks `folder_id` as explicitly offered by the user so the next BEP `ClusterConfig`
-    /// advertises it to linked devices.
     pub fn queue_folder_offer(&mut self, folder_id: &str) {
         if !self.pending_folder_offers.iter().any(|f| f == folder_id) {
             self.pending_folder_offers.push(folder_id.to_owned());
         }
     }
 
-    /// True if the user declined `folder_id` when `device_id` offered it.
     pub fn is_folder_ignored(&self, folder_id: &str, device_id: &DeviceId) -> bool {
         self.ignored_folders
             .iter()
             .any(|f| f.folder_id == folder_id && f.device_id.matches_peer(device_id))
     }
 
-    /// Index of the first folder offer that should be prompted (not postponed with `Later`).
     pub fn next_folder_offer_to_prompt(&self) -> Option<usize> {
         self.folder_offers.iter().position(|o| !o.snoozed)
     }
 
-    /// True if the user declined incoming connections from `device_id`.
     pub fn is_device_ignored(&self, device_id: &DeviceId) -> bool {
         self.ignored_devices
             .iter()
             .any(|id| id.matches_peer(device_id))
     }
 
-    /// Index of the first device offer that should be prompted (not postponed with `Later`).
     pub fn next_device_offer_to_prompt(&self) -> Option<usize> {
         self.device_offers.iter().position(|o| !o.snoozed)
     }
 
-    /// True while `shares[share_idx]` is being created and has no linked device yet.
     pub fn is_share_creation_incomplete(&self, share_idx: usize) -> bool {
         self.shares.get(share_idx).is_some_and(|s| {
             s.shared_devices.is_empty()
@@ -289,14 +224,12 @@ impl AppState {
         })
     }
 
-    /// Resets the focused page element after the active tab changed (focus side is kept).
     pub fn reset_nav_for_tab(&mut self) {
         self.nav.col = default_col(self.active_tab);
         self.nav.header = starts_on_header(self.active_tab);
         self.nav.row = 0;
     }
 
-    /// D-pad focus position on the current page (meaningful while the page has focus).
     pub fn focus_slot(&self) -> FocusSlot {
         match self.active_tab {
             ActiveTab::Dashboard if self.nav.header || self.shares.is_empty() => {
@@ -323,18 +256,15 @@ impl AppState {
         }
     }
 
-    /// True when the element holding `slot` on the current page has D-pad focus.
     pub fn is_focused(&self, slot: FocusSlot) -> bool {
         self.nav.focus == NavFocus::Content && self.focus_slot() == slot
     }
 
-    /// Focused action button of `tab`'s current row, if the page (not the sidebar) has focus.
     pub fn focused_action(&self, tab: ActiveTab) -> Option<usize> {
         (self.active_tab == tab && self.nav.focus == NavFocus::Content && !self.nav.header)
             .then_some(self.nav.col)
     }
 
-    /// True when a share row of the `Overview` (not its device card) has D-pad focus.
     pub fn is_share_row_focused(&self) -> bool {
         self.active_tab == ActiveTab::Dashboard
             && self.nav.focus == NavFocus::Content
@@ -342,8 +272,6 @@ impl AppState {
             && self.selected_share_idx < self.shares.len()
     }
 
-    /// First share of the `Overview` list window: the last scrolled window, moved as little
-    /// as needed to keep the selected share visible.
     pub fn first_visible_share(&self) -> usize {
         scroll_window::first_visible(
             self.share_top_idx,
@@ -353,8 +281,6 @@ impl AppState {
         )
     }
 
-    /// Records the window on screen (`first_visible_share`) as the scroll position, so that
-    /// later selection moves scroll from it rather than from an older position.
     pub fn settle_share_window(&mut self) {
         scroll_window::settle(
             &mut self.share_top_idx,
@@ -364,8 +290,6 @@ impl AppState {
         );
     }
 
-    /// Scrolls the share list by `rows` (positive: towards the end of the list), within
-    /// bounds (touch drag); the selection moves along so that it stays visible.
     pub fn scroll_shares(&mut self, rows: i32) {
         scroll_window::scroll_by(
             &mut self.share_top_idx,
@@ -376,20 +300,16 @@ impl AppState {
         );
     }
 
-    /// True when the Settings card `row` has D-pad focus.
     pub fn is_settings_row_focused(&self, row: usize) -> bool {
         self.active_tab == ActiveTab::Settings
             && self.nav.focus == NavFocus::Content
             && self.nav.row == row
     }
 
-    /// True when `tab`'s top button (`New Share`, `Up`) has D-pad focus.
     pub fn is_header_focused(&self, tab: ActiveTab) -> bool {
         self.active_tab == tab && self.nav.focus == NavFocus::Content && self.nav.header
     }
 
-    /// Cleans up legacy auto-discovered unpaired LAN peers (`"LAN Peer"`, `"Syncthing Peer"`, `"Syncthing ("`)
-    /// that may have been persisted by older versions when an unpaired LAN instance rejected `Hello`.
     pub fn sanitize_legacy_unpaired_peers(&mut self) -> bool {
         let mut unlinked = Vec::new();
         for dev in &self.devices {
@@ -411,8 +331,6 @@ impl AppState {
         true
     }
 
-    /// Toggles between Dark (VitaSend slate) and OLED (pure `#000000`) theme modes.
-    /// True while the QR scanner modal is open (the camera must run and the screensaver stay off).
     pub fn is_scanning_qr(&self) -> bool {
         matches!(self.modal, ModalDialog::ScanDeviceQr { .. })
     }
@@ -428,32 +346,25 @@ impl AppState {
         });
     }
 
-    /// Applies a language preference and updates the displayed language.
     pub fn set_language_preference(&mut self, pref: LanguagePreference) {
         self.language_pref = pref;
         self.language = pref.resolve(self.system_language);
     }
 
-    /// Sets the detected system language (used while the preference is `System`).
     pub fn set_system_language(&mut self, lang: Language) {
         self.system_language = lang;
         self.language = self.language_pref.resolve(lang);
     }
 
-    /// Cycles the language preference
-    /// (System -> English -> Français -> Español -> Deutsch -> Italiano -> System).
     pub fn cycle_language(&mut self) {
         self.set_language_preference(self.language_pref.next());
         self.show_toast(UiText::LanguageChanged(self.language));
     }
 
-    /// Displays a transient toast notification for ~1.8 seconds (110 display VBlanks at 60 Hz).
     pub fn show_toast(&mut self, msg: UiText) {
         self.toast_msg = Some((msg, 110));
     }
 
-    /// Decrements the toast timer by one display VBlank (1/60 s).
-    /// Returns `true` if the toast just expired (the screen must be redrawn).
     pub fn tick_toast(&mut self) -> bool {
         if let Some((_, ref mut ticks)) = self.toast_msg {
             if *ticks <= 1 {
@@ -465,15 +376,12 @@ impl AppState {
         false
     }
 
-    /// Advances the indeterminate progress bar animation by one display VBlank.
     pub fn tick_progress_anim(&mut self) {
         if self.progress_pct.is_none() {
             self.progress_anim_tick = self.progress_anim_tick.wrapping_add(1);
         }
     }
 
-    /// Appends a sanitized line to the in-memory protocol log (retaining the last
-    /// `LOG_BUFFER_LINES` entries) and to the open log viewer.
     pub fn push_log(&mut self, line: &str) {
         let clean = sanitize_log_line(line);
         if let Some(view) = self.log_view.as_mut() {
@@ -485,12 +393,6 @@ impl AppState {
         }
     }
 
-    /// Resets transfer counters at the beginning of a manual synchronization cycle.
-    ///
-    /// `sync_in_progress` is only raised immediately when a live peer session is already connected
-    /// (a rescan will emit `SyncCycleCompleted`) or when no peer is configured yet (a one-shot LAN
-    /// scan will emit `WorkerMsg::Finished`). When starting a persistent worker without a connected
-    /// peer, `sync_in_progress` stays `false` until a peer actually connects.
     pub fn prepare_manual_sync(&mut self) {
         self.sync_in_progress = self.session_connected || self.sync_peers().is_empty();
         self.files_up_to_date = 0;
@@ -502,7 +404,6 @@ impl AppState {
         self.show_toast(UiText::SyncingWithPeers);
     }
 
-    /// Human-readable summary of devices linked to a share.
     pub fn share_devices_summary(&self, share: &ShareConfigEntry) -> UiText {
         if share.shared_devices.is_empty() {
             return UiText::NoDevicesLinked;

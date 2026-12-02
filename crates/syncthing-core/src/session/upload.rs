@@ -1,5 +1,3 @@
-//! Upload side: serves block `Request`s from peers out of local PS Vita storage.
-
 use std::io::{self, Write};
 
 use super::context::SessionContext;
@@ -9,15 +7,10 @@ use crate::bep::{
     BepRequest, BepResponse,
 };
 
-/// BEP `ErrorCode::NO_ERROR`.
 const CODE_NO_ERROR: i32 = 0;
-/// BEP `ErrorCode::GENERIC`.
 const CODE_GENERIC: i32 = 1;
-/// BEP `ErrorCode::NO_SUCH_FILE`.
 const CODE_NO_SUCH_FILE: i32 = 2;
 
-/// Answers an incoming `BepRequest` with the requested block (or `NO_SUCH_FILE`).
-/// A folder that is paused or not shared with this peer is refused with `GENERIC`.
 pub fn serve_block_request<W: Write>(
     stream: &mut W,
     ctx: &mut SessionContext<'_>,

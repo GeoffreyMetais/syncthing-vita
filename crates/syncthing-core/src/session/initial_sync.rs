@@ -1,6 +1,3 @@
-//! First synchronization cycle after the `ClusterConfig` exchange: initial download,
-//! local index publication and draining of the peer's first upload requests.
-
 use std::io;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -15,22 +12,15 @@ use super::secondary::{
 };
 use crate::tls::BepTlsStream;
 
-/// Drain window when a persistent session follows (it keeps serving requests afterwards).
 const DRAIN_BEFORE_PERSISTENT: Duration = Duration::from_millis(1000);
-/// Drain window for a single-cycle session.
 const DRAIN_SINGLE_CYCLE: Duration = Duration::from_secs(4);
 const DRAIN_POLL: Duration = Duration::from_millis(120);
 
-/// How the initial cycle ended.
 pub enum InitialSync {
     Completed,
     ClosedByPeer(String),
 }
 
-/// Runs the initial cycle:
-/// 1. downloads every non-paused folder from the peer's initial index (delta sync);
-/// 2. builds and publishes our local `Index` (after secondary connections got promoted);
-/// 3. drains upload requests and late `Index` messages before reporting the cycle complete.
 pub fn run_initial_sync(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -75,7 +65,6 @@ pub fn run_initial_sync(
     Ok(InitialSync::Completed)
 }
 
-/// Delta-sync download of every non-paused folder announced in the peer's initial index.
 fn initial_download(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,

@@ -1,8 +1,3 @@
-//! Modal Dialog: consent for an incoming offer — a folder shared by a known remote device
-//! (`FolderOffer`) or an unknown device trying to connect (`DeviceOffer`). Both share the
-//! same card, header, body layout and `Decline` / `Later` / `Accept` buttons; only the icon,
-//! texts and the first body line differ.
-
 use crate::domain::interaction::HitMap;
 use crate::domain::{AppState, ModalDialog};
 use crate::ui::gfx::{Align, FontWeight, Gfx, Icon, PadButton};
@@ -14,8 +9,6 @@ use crate::ui::widgets::{
     ModalHeader,
 };
 
-/// Renders the open offer modal (`FolderOffer` or `DeviceOffer`). Returns the texts that
-/// distinguish the two kinds: `(icon, title, sub, body, body_size, hint, accept_hint, pending)`.
 pub fn render_offer_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let (folder, offer_idx) = match state.modal {
         ModalDialog::FolderOffer { offer_idx } => (true, offer_idx),
@@ -23,7 +16,6 @@ pub fn render_offer_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &
         _ => return,
     };
     let s = i18n::strings(state.language);
-    // icon, title, requester/source line, body line, body size, hint, accept hint, pending count
     let (icon, title, sub, body, body_size, hint, accept_hint, pending) = if folder {
         let Some(offer) = state.folder_offers.get(offer_idx) else {
             return;

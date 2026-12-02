@@ -1,7 +1,3 @@
-//! Secondary data connections (`1+2`): how many are opened for a two-connection peer, when our
-//! index waits for their promotion, how the persistent loop serves and pings them, and how
-//! dropped ones are re-opened.
-
 mod common;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,7 +11,6 @@ use common::session_driver::{
 };
 use syncthing_core::{BepFolder, BepMessageType, BepResponse, FsSyncStorage, SyncEvent};
 
-/// Storage sharing `shared` with `peer`, with a local file so that it has an index to publish.
 fn storage_for(name: &str, peer: &FakePeer) -> FsSyncStorage {
     let mut storage = FsSyncStorage::new(common::fresh_temp_dir(name));
     storage.set_folder_devices("shared", vec![peer.device_id]);
@@ -31,8 +26,6 @@ fn storage_for(name: &str, peer: &FakePeer) -> FsSyncStorage {
     storage
 }
 
-/// Script of the primary connection: exchanges `ClusterConfig`s, sends an empty index, waits
-/// for ours, then stays connected for `stay`.
 fn primary_script(
     stay: Duration,
 ) -> impl FnOnce(&mut common::fake_peer::PeerConn) + Send + 'static {
@@ -63,7 +56,6 @@ fn test_one_secondary_connection_is_opened_for_a_two_connection_peer() {
     let accepted = peer.accepted.load(Ordering::SeqCst);
     peer.join_with_secondaries();
 
-    // Both sides announce two connections: the device opens exactly one secondary connection.
     assert_eq!(accepted, 1);
 }
 
@@ -88,7 +80,6 @@ fn test_index_is_published_once_the_secondary_connection_is_promoted() {
             thread::sleep(Duration::from_millis(500));
         },
         move |conn, _| {
-            // The peer promotes the secondary connection after a while.
             thread::sleep(Duration::from_millis(600));
             promoted_by_peer.store(true, Ordering::SeqCst);
             conn.promote();
@@ -117,7 +108,6 @@ fn test_secondary_connection_serves_requests_and_receives_pings() {
         primary_script(Duration::from_millis(3500)),
         move |conn, _| {
             conn.promote();
-            // Asked after the initial cycle, so the persistent loop must serve it.
             thread::sleep(Duration::from_millis(2200));
             let response: Option<BepResponse> =
                 conn.request(55, "shared", "local.txt", Duration::from_secs(3));
@@ -125,12 +115,10 @@ fn test_secondary_connection_serves_requests_and_receives_pings() {
                 response.is_some_and(|r| r.id == 55 && r.code == 0),
                 Ordering::SeqCst,
             );
-            // Keepalives keep arriving: wait by time, not by silence.
             thread::sleep(Duration::from_millis(300));
         },
     );
     let storage = storage_for("secondary_requests", &peer);
-    // Keepalives every 50 ms: the persistent loop must ping the secondary connection too.
     let control = control_with(Duration::from_secs(3600), Duration::from_millis(50));
     run_session(&peer, &storage, &hello_under_test(2), Some(control), |_| {})
         .expect("session failed");
@@ -149,9 +137,6 @@ fn test_secondary_connection_serves_requests_and_receives_pings() {
 
 #[test]
 fn test_cycles_report_the_connections_in_use() {
-    // An unpromoted secondary makes the initial index wait for the promotion budget, then the
-    // initial cycle is reported after one more second of drain: keep both connections open
-    // through both cycles.
     let peer = FakePeer::spawn_with_secondaries(
         0x94,
         2,
@@ -178,13 +163,11 @@ fn test_cycles_report_the_connections_in_use() {
     .expect("session failed");
     peer.join_with_secondaries();
 
-    // The initial cycle and the manual rescan both run over the primary and the secondary.
     assert_eq!(cycles, vec![2, 2]);
 }
 
 #[test]
 fn test_dropped_secondary_connection_is_not_reopened_at_once() {
-    // The secondary connection is closed right away: the session loses it.
     let peer = FakePeer::spawn_with_secondaries(
         0x95,
         2,
@@ -198,7 +181,6 @@ fn test_dropped_secondary_connection_is_not_reopened_at_once() {
     let accepted = peer.accepted.load(Ordering::SeqCst);
     peer.join_with_secondaries();
 
-    // Re-opening is attempted only after its long retry interval, not during the session.
     assert_eq!(
         accepted, 1,
         "the secondary connection was re-opened too early"
@@ -207,7 +189,6 @@ fn test_dropped_secondary_connection_is_not_reopened_at_once() {
 
 #[test]
 fn test_no_secondary_connection_for_a_single_connection_peer() {
-    // The peer announces one connection: the session must not open any other.
     let peer = FakePeer::spawn_with_secondaries(
         0x96,
         1,

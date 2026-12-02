@@ -1,6 +1,3 @@
-//! Local TLS servers standing in for Syncthing infrastructure (HTTPS discovery servers and
-//! relays): one connection, one scripted exchange, Syncthing certificates.
-
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -12,14 +9,10 @@ use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use syncthing_core::tls::verifier::{ObservedDeviceId, SyncthingClientVerifier};
 use syncthing_core::{DeviceId, DeviceIdentity};
 
-/// Server side of an accepted TLS connection.
 pub type ServerStream = StreamOwned<ServerConnection, TcpStream>;
 
-/// I/O timeout of the server side: a client that stops talking fails the test instead of
-/// hanging it.
 const SERVER_IO_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// A running one-connection TLS server on the loopback interface.
 pub struct TlsTestServer<T> {
     pub port: u16,
     pub device_id: DeviceId,
@@ -28,8 +21,6 @@ pub struct TlsTestServer<T> {
 }
 
 impl<T> TlsTestServer<T> {
-    /// Waits for the exchange to end. Returns its result and the `DeviceId` of the client
-    /// certificate, when the server asked for one and the client presented it.
     pub fn join(self) -> (T, Option<DeviceId>) {
         let result = self.handle.join().expect("TLS test server panicked");
         let presented = *self.observed.lock().expect("observed device ID lock");
@@ -37,15 +28,10 @@ impl<T> TlsTestServer<T> {
     }
 }
 
-/// Builds an identity from a one-byte seed (`[seed; 32]`).
 pub fn test_identity(seed: u8) -> DeviceIdentity {
     DeviceIdentity::from_seed(&[seed; 32]).expect("test identity")
 }
 
-/// Starts a TLS server presenting `identity` on a free loopback port, negotiating `alpn`.
-/// With `require_client_cert`, the client must present a self-signed certificate (any is
-/// accepted and its `DeviceId` recorded, as Syncthing peers do). `exchange` runs once on the
-/// accepted connection; the connection is closed when it returns.
 pub fn spawn_tls_server<T, F>(
     identity: DeviceIdentity,
     alpn: &[u8],
@@ -60,9 +46,6 @@ where
     spawn_tls_server_on(listener, 0, identity, alpn, require_client_cert, exchange)
 }
 
-/// Like [`spawn_tls_server`], on a listener the caller bound (e.g. the fixed BEP port). The
-/// first `dropped` connections are accepted and closed at once, without a TLS exchange: they
-/// model the plain TCP "is the port open?" check that some clients make before the TLS probe.
 pub fn spawn_tls_server_on<T, F>(
     listener: TcpListener,
     dropped: usize,
@@ -121,23 +104,18 @@ where
     }
 }
 
-/// An HTTP/1.1 request as received by a test server.
 #[derive(Debug, Clone)]
 pub struct HttpRequest {
-    /// Request line and headers, including the terminating blank line.
     pub head: String,
-    /// Body, read as `Content-Length` bytes.
     pub body: String,
 }
 
 impl HttpRequest {
-    /// The request line, e.g. `GET /v2/?device=... HTTP/1.1`.
     pub fn request_line(&self) -> &str {
         self.head.lines().next().unwrap_or("")
     }
 }
 
-/// Reads one HTTP/1.1 request (head, then `Content-Length` bytes of body).
 pub fn try_read_http_request(stream: &mut ServerStream) -> io::Result<HttpRequest> {
     let mut raw = Vec::new();
     while !raw.ends_with(b"\r\n\r\n") {
@@ -169,7 +147,6 @@ pub fn try_read_http_request(stream: &mut ServerStream) -> io::Result<HttpReques
     })
 }
 
-/// Writes a complete HTTP/1.1 response with `Connection: close`, then ends the TLS session.
 pub fn write_http_response(
     stream: &mut ServerStream,
     status_line: &str,

@@ -1,24 +1,9 @@
-//! Pure-Rust `.stignore` parser and matcher, compatible with Syncthing's ignore pattern syntax.
-//!
-//! Supported features:
-//! - Blank lines and `// ...` comments (ignored)
-//! - `#include <relpath>` (relative to `folder_root`, confined inside `folder_root`, max depth 8, cycle-guarded)
-//! - `(?i)` prefix for case-insensitive matching
-//! - `(?d)` prefix marking a pattern as deletable (parsed and tracked via [`IgnoreMatcher::is_deletable`])
-//! - `!` prefix for negation (un-ignores a matching path)
-//! - Root-anchored patterns (`/foo` matches at the folder root; `foo` matches any component or suffix)
-//! - Glob wildcards: `*` (any non-`/` chars), `**` (any chars across `/`), `?` (one non-`/` char), `[abc]` / `[a-z]` / `[!abc]` character classes
-//! - Directory-suffix trailing `/` (matches a directory and everything inside it)
-//! - `.stignore` itself is always ignored (matching Syncthing)
-
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-/// Maximum `#include` nesting depth (guards against deeply nested or cyclic includes).
 const MAX_INCLUDE_DEPTH: usize = 8;
 
-/// One compiled rule from `.stignore` (or an `#include`d file).
 #[derive(Debug, Clone)]
 struct IgnoreRule {
     negated: bool,
@@ -29,21 +14,16 @@ struct IgnoreRule {
     pattern: String,
 }
 
-/// Pure-Rust `.stignore` matcher for a Syncthing shared folder.
 #[derive(Debug, Clone, Default)]
 pub struct IgnoreMatcher {
     rules: Vec<IgnoreRule>,
 }
 
 impl IgnoreMatcher {
-    /// Empty matcher that ignores only `.stignore` itself.
     pub fn empty() -> Self {
         Self { rules: Vec::new() }
     }
 
-    /// Loads `<folder_root>/.stignore` and any `#include`d files inside `folder_root`.
-    /// Missing `.stignore` (or unreadable `#include` targets) leaves those rules empty rather
-    /// than failing the scan.
     pub fn load(folder_root: &Path) -> Self {
         let stignore_path = folder_root.join(".stignore");
         let Ok(content) = fs::read_to_string(&stignore_path) else {
@@ -62,7 +42,6 @@ impl IgnoreMatcher {
         Self { rules }
     }
 
-    /// Parses `.stignore` lines directly from text (without `#include` filesystem access).
     pub fn parse(content: &str) -> Self {
         let mut rules = Vec::new();
         let mut visited = HashSet::new();
@@ -76,16 +55,10 @@ impl IgnoreMatcher {
         Self { rules }
     }
 
-    /// Returns `true` if `rel_path` (slash-separated, relative to `folder_root`) should be ignored.
-    ///
-    /// `.stignore` itself is always ignored. For nested paths, if any parent directory matches a
-    /// non-negated ignore rule (and no later negation overrides it), the descendant is ignored too.
     pub fn is_ignored(&self, rel_path: &str) -> bool {
         self.evaluate(rel_path).0
     }
 
-    /// Returns `true` if `rel_path` is ignored by a rule carrying the `(?d)` deletable prefix
-    /// (meaning Syncthing may delete it if it blocks removing a parent directory).
     pub fn is_deletable(&self, rel_path: &str) -> bool {
         let (ignored, deletable) = self.evaluate(rel_path);
         ignored && deletable
@@ -108,15 +81,11 @@ impl IgnoreMatcher {
             return (false, false);
         }
 
-        // Syncthing evaluates rules top-to-bottom; the first matching rule wins (including `!`).
-        // Also check parent directories so ignoring `dir` / `dir/` ignores `dir/file` unless a
-        // negation rule explicitly un-ignores a path first.
         for rule in &self.rules {
             if rule_matches(rule, norm) {
                 return (!rule.negated, rule.deletable);
             }
         }
-        // Check ancestor directory prefixes when no rule matched the full path directly.
         let mut pos = 0;
         while let Some(slash) = norm[pos..].find('/') {
             let prefix = &norm[..pos + slash];
@@ -208,7 +177,6 @@ fn parse_rule(raw: &str) -> Option<IgnoreRule> {
     let mut deletable = false;
     let mut case_insensitive = false;
 
-    // Prefixes `!`, `(?d)`, `(?i)` may appear in any order at the start of a rule.
     loop {
         if let Some(rest) = s.strip_prefix('!') {
             negated = true;
@@ -262,7 +230,6 @@ fn rule_matches_dir(rule: &IgnoreRule, dir_rel: &str) -> bool {
 
 fn rule_matches(rule: &IgnoreRule, rel_path: &str) -> bool {
     if rule.dir_only {
-        // A trailing-slash rule `foo/` matches anything inside `foo/`, or `foo` itself if queried.
         let mut pos = 0;
         while let Some(slash) = rel_path[pos..].find('/') {
             let prefix = &rel_path[..pos + slash];
@@ -286,19 +253,12 @@ fn rule_matches_inner(rule: &IgnoreRule, rel_path: &str) -> bool {
 
     let pat = rule.pattern.as_str();
     if rule.anchored || pat.contains('/') {
-        // Anchored or multi-segment patterns match from the folder root (or if unanchored without
-        // leading `/`, Syncthing matches either from root or any subpath when `/` is inside?
-        // Actually in Syncthing: `/a/b` and `a/b` both match relative to root, and `**/a/b` matches
-        // at any depth).
         glob_match(pat, candidate)
     } else {
-        // Unanchored single-segment pattern (e.g. `*.tmp`, `build`): matches the basename or any
-        // path component.
         candidate.split('/').any(|comp| glob_match(pat, comp))
     }
 }
 
-/// Glob matcher supporting `*` (non-`/`), `**` (any including `/`), `?` (one non-`/`), and `[...]`.
 fn glob_match(pattern: &str, text: &str) -> bool {
     let p: Vec<char> = pattern.chars().collect();
     let t: Vec<char> = text.chars().collect();
@@ -309,14 +269,11 @@ fn glob_match_chars(p: &[char], t: &[char]) -> bool {
     if p.is_empty() {
         return t.is_empty();
     }
-    // Check for `**`
     if p.len() >= 2 && p[0] == '*' && p[1] == '*' {
-        // Collapse consecutive `*`s beyond `**`
         let mut next_p = 2;
         while next_p < p.len() && p[next_p] == '*' {
             next_p += 1;
         }
-        // Special case: `**/` can match zero or more leading directories (including empty).
         if next_p < p.len() && p[next_p] == '/' && glob_match_chars(&p[next_p + 1..], t) {
             return true;
         }
@@ -348,7 +305,6 @@ fn glob_match_chars(p: &[char], t: &[char]) -> bool {
             if let Some((matched, next_p)) = match_char_class(&p[1..], t[0]) {
                 matched && glob_match_chars(&p[1 + next_p..], &t[1..])
             } else {
-                // Malformed `[`: treat literally.
                 t[0] == '[' && glob_match_chars(&p[1..], &t[1..])
             }
         }
@@ -356,7 +312,6 @@ fn glob_match_chars(p: &[char], t: &[char]) -> bool {
     }
 }
 
-/// Parses `[...]` starting just after `[`. Returns `(matched, chars_consumed_up_to_closing_bracket)`.
 fn match_char_class(p: &[char], ch: char) -> Option<(bool, usize)> {
     if p.is_empty() {
         return None;

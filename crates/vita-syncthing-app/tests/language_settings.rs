@@ -1,6 +1,3 @@
-//! UI language setting: follows the PS Vita system language by default, can be fixed from
-//! `Settings` (D-pad or touch) and is persisted in `language.cfg`.
-
 mod common;
 
 use common::{press, rect_of, tap, temp_test_dir};
@@ -32,7 +29,6 @@ fn test_language_preference_codec_and_cycle() {
     );
     assert_eq!(LanguagePreference::parse("klingon"), None);
 
-    // System -> en -> fr -> es -> de -> it -> System
     let mut pref = LanguagePreference::System;
     let mut seen = Vec::new();
     for _ in 0..6 {
@@ -56,7 +52,6 @@ fn test_language_defaults_to_system_and_persists() {
     let dir = temp_test_dir("language-persist");
     let repo = ConfigRepository::new(&dir);
 
-    // No language.cfg: follow the system language
     assert_eq!(repo.load_language(), LanguagePreference::System);
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
     state.set_system_language(Language::German);
@@ -71,7 +66,6 @@ fn test_language_defaults_to_system_and_persists() {
     repo.save_language(LanguagePreference::System);
     assert_eq!(repo.load_language(), LanguagePreference::System);
 
-    // A corrupt file falls back to the system language
     std::fs::write(format!("{dir}/language.cfg"), "??\n").unwrap();
     assert_eq!(repo.load_language(), LanguagePreference::System);
 
@@ -90,7 +84,6 @@ fn test_settings_dpad_cycles_and_saves_language() {
     press(&mut state, &repo, BTN_DOWN);
     assert!(state.is_settings_row_focused(SETTINGS_ROW_LANGUAGE));
 
-    // System (Español) -> English
     press(&mut state, &repo, BTN_CROSS);
     assert_eq!(state.language, Language::English);
     assert_eq!(
@@ -102,7 +95,6 @@ fn test_settings_dpad_cycles_and_saves_language() {
         Some((UiText::LanguageChanged(Language::English), 110))
     );
 
-    // ... -> Italiano -> back to the system language
     for _ in 0..4 {
         press(&mut state, &repo, BTN_CROSS);
     }
@@ -111,7 +103,6 @@ fn test_settings_dpad_cycles_and_saves_language() {
     assert_eq!(state.language_pref, LanguagePreference::System);
     assert_eq!(state.language, Language::Spanish);
     assert_eq!(repo.load_language(), LanguagePreference::System);
-    // The theme was not touched
     assert_eq!(
         state.theme_mode,
         vita_syncthing_app::domain::ThemeMode::Oled
@@ -126,7 +117,6 @@ fn test_settings_touch_on_language_card_cycles_language() {
     let repo = ConfigRepository::new(&dir);
     let mut state = settings_state(&dir);
 
-    // Anywhere on the language card (here its left part, away from the button).
     let card = rect_of(&mut state, UiAction::CycleLanguage);
     tap(
         &mut state,

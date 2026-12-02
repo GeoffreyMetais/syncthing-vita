@@ -1,13 +1,7 @@
-//! Minimal pure-Rust LZ4 block decompressor for compressed BEP frames.
-
 use std::io;
 
-/// Largest uncompressed BEP message accepted.
 const MAX_UNCOMPRESSED_LEN: usize = 32 * 1024 * 1024;
 
-/// Decompresses an LZ4 block in Syncthing BEP format (`[u32 BE uncompressed_len][LZ4 block]`).
-/// The output never grows beyond the announced `uncompressed_len` (itself capped), so a
-/// crafted block cannot exhaust memory.
 pub fn decompress_bep_lz4(input: &[u8]) -> io::Result<Vec<u8>> {
     if input.len() < 4 {
         return Err(io::Error::new(
@@ -144,19 +138,12 @@ fn push_lz4_length(out: &mut Vec<u8>, mut extra: usize) {
     out.push(extra as u8);
 }
 
-/// Compresses `input` in Syncthing BEP LZ4 format (`[u32 BE uncompressed_len][LZ4 block]`).
-///
-/// Uses a small heap-allocated hash table (`4096 * sizeof(usize)`) so PS Vita thread stacks
-/// stay small. Returns `None` when `input.len() < 128`, when `input.len() > u32::MAX`, or
-/// when the framed output is not strictly smaller than `input.len()`.
 pub fn compress_bep_lz4(input: &[u8]) -> Option<Vec<u8>> {
     if input.len() < LZ4_MIN_COMPRESS_LEN || input.len() > u32::MAX as usize {
         return None;
     }
 
     let n = input.len();
-    // Reserve space for the 4-byte BE uncompressed length prefix plus compressed block.
-    // Abort early if output reaches `n` bytes (cannot be strictly smaller than `input.len()`).
     let mut out = Vec::with_capacity(n);
     out.extend_from_slice(&(n as u32).to_be_bytes());
 
@@ -167,10 +154,6 @@ pub fn compress_bep_lz4(input: &[u8]) -> Option<Vec<u8>> {
         let match_limit = n - LZ4_LAST_LITERALS;
         let mf_limit = n - LZ4_MF_LIMIT;
 
-        // Seed position 0 and start searching from position 1 so `0` can be a real match index
-        // only when `pos > candidate` and `candidate < pos`. Even at candidate=0, `pos - 0` is valid
-        // as long as we check the 4 bytes match! Using `pos = 1` with `hash_table[hash(0)] = 0`
-        // handles index 0 naturally without needing a sentinel.
         hash_table[lz4_hash(read_u32_le(input, 0))] = 0;
         let mut pos = 1usize;
 
@@ -201,17 +184,14 @@ pub fn compress_bep_lz4(input: &[u8]) -> Option<Vec<u8>> {
                 }
             }
 
-            // Catch up backwards while bytes before `pos` and `candidate` match.
             while pos > anchor && candidate > 0 && input[pos - 1] == input[candidate - 1] {
                 pos -= 1;
                 candidate -= 1;
             }
 
-            // Emit literals from `anchor..pos` and match at `candidate`.
             let lit_len = pos - anchor;
             let offset = (pos - candidate) as u16;
 
-            // Extend match forward.
             let mut match_end = pos + LZ4_MIN_MATCH;
             let mut cand_end = candidate + LZ4_MIN_MATCH;
             while match_end < match_limit && input[match_end] == input[cand_end] {
@@ -220,7 +200,6 @@ pub fn compress_bep_lz4(input: &[u8]) -> Option<Vec<u8>> {
             }
             let match_len = match_end - pos - LZ4_MIN_MATCH;
 
-            // Write token, optional extended literal length, literals, 2-byte LE offset, optional extended match length.
             let token_lit = lit_len.min(15) as u8;
             let token_match = match_len.min(15) as u8;
             out.push((token_lit << 4) | token_match);
@@ -243,14 +222,12 @@ pub fn compress_bep_lz4(input: &[u8]) -> Option<Vec<u8>> {
             anchor = pos;
 
             if pos <= mf_limit {
-                // Hash position just before `pos` for better next-match density.
                 let prev_seq = read_u32_le(input, pos - 2);
                 hash_table[lz4_hash(prev_seq)] = pos - 2;
             }
         }
     }
 
-    // Emit remaining trailing literals (`anchor..n`).
     let last_lit_len = n - anchor;
     let token_lit = last_lit_len.min(15) as u8;
     out.push(token_lit << 4);

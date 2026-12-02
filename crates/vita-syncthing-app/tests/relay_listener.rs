@@ -112,11 +112,9 @@ fn relay_addr_ipv6_filtering_respects_ipv4_only_flag() {
     let v4 = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(198, 51, 100, 1)), 22067);
     let v6 = SocketAddr::new(IpAddr::V6(Ipv6Addr::LOCALHOST), 22067);
 
-    // PS Vita mode (ipv4_only = true)
     assert!(is_supported_relay_addr(v4, true));
     assert!(!is_supported_relay_addr(v6, true));
 
-    // Host mode (ipv4_only = false)
     assert!(is_supported_relay_addr(v4, false));
     assert!(is_supported_relay_addr(v6, false));
 }

@@ -1,6 +1,3 @@
-//! Log lines built from session events: byte counts, shell quoting of peer-supplied names and
-//! the "in sync" report, whose wording and frequency are the CLI's user interface.
-
 mod common;
 
 use std::process::Command;
@@ -12,7 +9,6 @@ use syncthing_core::{DeviceIdentity, HttpsClient, SyncEvent};
 
 use common::temp_home;
 
-/// Environment variable telling the re-executed test binary which scenario to run.
 const CHILD_ENV: &str = "SYNCTHING_CLI_EVENTS_CHILD";
 
 #[test]
@@ -36,7 +32,6 @@ fn human_bytes_switches_units_at_powers_of_1024() {
 
 #[test]
 fn human_bytes_stops_at_tebibytes() {
-    // Beyond TiB the value keeps growing in TiB instead of overflowing the unit table.
     assert_eq!(human_bytes(1024u64.pow(5)), "1024.0 TiB");
     assert_eq!(human_bytes(u64::MAX), "16777216.0 TiB");
 }
@@ -92,7 +87,6 @@ fn peer() -> KnownPeer {
     }
 }
 
-/// A completed sync cycle of `peer()` with the given transfer counters.
 fn cycle(files_downloaded: usize, bytes_downloaded: u64, bytes_uploaded: u64) -> SyncEvent {
     SyncEvent::SyncCycleCompleted {
         peer_device_id: peer().id,
@@ -105,8 +99,6 @@ fn cycle(files_downloaded: usize, bytes_downloaded: u64, bytes_uploaded: u64) ->
     }
 }
 
-/// Runs `scenario` in a child process of this test binary and returns its log lines (the
-/// lines written by `log`, which go straight to stdout).
 fn captured_logs(scenario: &str) -> Vec<String> {
     let output = Command::new(std::env::current_exe().expect("test binary"))
         .args(["--exact", "child_entry", "--nocapture", "--test-threads=1"])
@@ -124,7 +116,6 @@ fn captured_logs(scenario: &str) -> Vec<String> {
         .collect()
 }
 
-/// The scenarios run by the child process (see [`captured_logs`]).
 fn run_scenario(scenario: &str) {
     let ctx = context();
     let peer = peer();
@@ -150,7 +141,6 @@ fn run_scenario(scenario: &str) {
     }
 }
 
-/// The child half: runs only when re-executed with [`CHILD_ENV`] set.
 #[test]
 fn child_entry() {
     if let Ok(scenario) = std::env::var(CHILD_ENV) {
@@ -210,7 +200,6 @@ fn repeated_cycle_with_uploads_is_reported() {
 
 #[test]
 fn repeated_cycle_with_received_bytes_only_is_not_reported() {
-    // Only files and uploads trigger a report, not the bytes received alone.
     let lines = in_sync_lines("download_only_bytes");
     assert_eq!(lines.len(), 1, "{lines:?}");
 }

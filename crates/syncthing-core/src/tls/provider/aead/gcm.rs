@@ -1,5 +1,3 @@
-//! AES-GCM AEAD algorithms for TLS 1.3 and TLS 1.2.
-
 use aead::{AeadCore, AeadInPlace, KeyInit, KeySizeUser};
 use aes_gcm::aead::generic_array::typenum::Unsigned;
 use rustls::crypto::cipher::{

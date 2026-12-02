@@ -1,6 +1,3 @@
-//! Relay pool download (`relay::pool::fetch_relay_pool`) from a local pinned HTTPS server:
-//! the `relay://` URLs of the answer are returned, nothing else; other statuses are errors.
-
 mod common;
 
 use std::time::Duration;

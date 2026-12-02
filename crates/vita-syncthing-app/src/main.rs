@@ -1,9 +1,3 @@
-//! PS Vita executable (`vita-syncthing-app`) — Clean Architecture Composition Root.
-//!
-//! The layers (`domain`, `application`, `infrastructure`, `ui`) live in the crate's library
-//! (`lib.rs`); this file only wires them together and runs the event loop, which wakes up on every
-//! display VBlank (60 Hz) but only renders a frame when needed (`FramePacer`).
-
 #[cfg(not(target_os = "vita"))]
 use std::time::Duration;
 use std::time::Instant;
@@ -23,10 +17,6 @@ use vita_syncthing_app::infrastructure::{
 };
 use vita_syncthing_app::ui::VitaUiRenderer;
 
-/// Explicit 64 MB Newlib heap size on PS Vita hardware.
-/// Without `_newlib_heap_size_user`, VitaSDK's `_init_vita_heap` attempts a single 128 MB
-/// `sceKernelAllocMemBlock` which fails on real PS Vita hardware (`_newlib_heap_base = NULL`),
-/// causing the very first Rust `malloc` to abort with `C2-12828-1`.
 #[cfg(target_os = "vita")]
 #[used]
 #[no_mangle]
@@ -47,7 +37,6 @@ const BASE_DATA_DIR: &str = "ux0:data/syncthing";
 #[cfg(not(target_os = "vita"))]
 const BASE_DATA_DIR: &str = "/tmp/syncthing-vita";
 
-/// Host builds have no VBlank to wait for: sleep one 60 Hz frame per loop iteration.
 #[cfg(not(target_os = "vita"))]
 const HOST_FRAME_SLEEP: Duration = Duration::from_millis(16);
 
@@ -110,12 +99,10 @@ fn main() {
         &format!("PS Vita Device ID: {}", identity.device_id),
     );
 
-    // Auto-connect on startup if at least one peer has an active share (or no share exists yet)
     let mut sync = SyncSupervisor::new(identity);
     sync.start_at_launch(&mut state, &repo);
 
     let mut last_activity = Instant::now();
-    // Apply the power policy on the first iteration.
     let mut last_power_tick = Instant::now() - POWER_TICK_INTERVAL;
     let mut seen_transfer_activity = state.transfer_activity;
     let mut last_transfer_at: Option<Instant> = None;
@@ -124,8 +111,6 @@ fn main() {
     let mut gestures = InputGestures::new();
     let mut cpu = CpuClock::Full;
 
-    // Main interactive loop (Gamepad SceCtrl + Touch SceTouch + OLED Saver), one iteration per
-    // display VBlank. Frames are only rendered when the screen changes (dynamic frame rate).
     loop {
         let mut signals = FrameSignals::default();
         let mut frame_input = input_ctl.poll();
@@ -138,13 +123,11 @@ fn main() {
         let saver_before = state.oled_saver_active;
 
         let mut command = InputController::handle_input(&mut state, &repo, frame_input);
-        // Delayed LAN scan of the devices dialog, counted in VBlanks (one per loop iteration).
         let scan_cmd = DevicesScan::tick(&mut state);
         if command == UserCommand::None {
             command = scan_cmd;
         }
 
-        // Rear camera runs only while the QR scanner modal is open
         qr_scanner.set_active(state.is_scanning_qr());
         if state.is_scanning_qr() {
             last_activity = Instant::now();
@@ -158,7 +141,6 @@ fn main() {
             }
         }
 
-        // A LAN scan goes to the running worker; without one, a sync starts with a discovery.
         if command == UserCommand::ScanLan {
             command = if sync.request_discovery() {
                 UserCommand::None
@@ -189,17 +171,13 @@ fn main() {
         signals.user_change |= ime_open != state.ime_active;
         state.ime_active = ime_open;
 
-        // Sync worker life cycle: configuration reloads, worker messages, reconnection.
         signals.background_change |= sync.tick(&mut state, &repo);
         signals.background_change |= uploads.update(&mut state, Instant::now());
 
-        // Keep the console out of automatic standby only when useful: while charging, or during
-        // transfers (plus a grace period). On battery and idle, standby is allowed.
         if state.transfer_activity != seen_transfer_activity {
             seen_transfer_activity = state.transfer_activity;
             last_transfer_at = Some(Instant::now());
         }
-        // Full CPU speed only during the initial sync phase and transfers (see `power_policy::cpu_clock`).
         let cpu_target = cpu_clock(
             state.initial_sync.is_active(),
             last_transfer_at.map(|t| t.elapsed()),
@@ -213,7 +191,6 @@ fn main() {
 
         if last_power_tick.elapsed() >= POWER_TICK_INTERVAL {
             last_power_tick = Instant::now();
-            // The system may reset the clock after standby: re-apply it periodically.
             set_cpu_clock_mhz(cpu.mhz());
             let sync_active = sync.is_running() || state.auto_reconnect_enabled;
             if should_block_standby(
@@ -225,9 +202,6 @@ fn main() {
             }
         }
 
-        // Automatic activation of OLED screensaver (pure black #000000 background):
-        // - After 10 seconds of inactivity while synchronization is in progress
-        // - After 30 seconds of inactivity when idle
         let oled_timeout = if state.sync_in_progress {
             SCREENSAVER_TIMEOUT_SYNCING
         } else {
@@ -239,7 +213,6 @@ fn main() {
             repo.write_log("Automatic OLED screensaver activation (#000000).");
         }
 
-        // Toast lifetime is counted in VBlanks, whether or not frames are rendered.
         signals.user_change |= state.tick_toast();
         signals.user_change |= state.modal != modal_before;
         signals.user_change |= state.oled_saver_active != saver_before;
@@ -250,8 +223,6 @@ fn main() {
             signals.user_change |= vita_syncthing_app::infrastructure::ui_script::shot_pending();
         }
 
-        // On PS Vita, both `render` (double-buffered flip) and `idle` block on the next VBlank,
-        // which paces the loop at 60 iterations per second.
         match pacer.tick(signals) {
             Some(elapsed_vblanks) => renderer.render(&mut state, elapsed_vblanks),
             None => renderer.idle(),

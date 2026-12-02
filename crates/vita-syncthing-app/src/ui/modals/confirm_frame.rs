@@ -1,7 +1,3 @@
-//! Frame shared by the confirmation dialogs (`ConfirmQuit`, `ConfirmDeleteShare`,
-//! `ConfirmRevertShare`): dimmed background, card, icon + title header, `Circle · Cancel` and
-//! `Cross · <confirm>` buttons and hints. Each dialog only draws its own body lines.
-
 use crate::domain::interaction::{HitMap, PadKey};
 use crate::domain::Language;
 use crate::ui::gfx::{Align, Color, FontWeight, Gfx, Icon, PadButton};
@@ -12,28 +8,20 @@ use crate::ui::widgets::{
     draw_press_hints, ModalHeader, MODAL_HEADER_TEXT_DX,
 };
 
-/// Horizontal padding inside a confirmation dialog.
 pub use crate::ui::widgets::MODAL_PAD_X as CONFIRM_PAD_X;
-/// Offset of the title / subtitle from the left padding (after the icon).
 const HEADER_TEXT_DX: i32 = MODAL_HEADER_TEXT_DX;
 
-/// What distinguishes one confirmation dialog from another.
 pub struct ConfirmFrame<'a> {
     pub size: (i32, i32),
     pub icon: Icon,
-    /// Icon colour and its translucent disc.
     pub icon_colour: Color,
     pub icon_disc: Color,
     pub title: &'a str,
     pub subtitle: &'a str,
-    /// Label of the `Cross` button, and of its entry in the hint bar.
     pub confirm_label: &'a str,
     pub confirm_hint: &'a str,
 }
 
-/// Draws the frame of a confirmation dialog and declares its buttons (`Cross` confirms,
-/// `Circle` or a touch outside cancels). Returns the top-left corner of the card, from which
-/// the caller lays out the body (between `y + 76` and the buttons at `y + h - 34`).
 pub fn draw_confirm_frame(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -92,8 +80,6 @@ pub fn draw_confirm_frame(
     (dx, dy)
 }
 
-/// Draws the body lines of a confirmation dialog, one `(y, size, weight, colour, text)` each,
-/// fitted to the card's inner width.
 pub fn draw_confirm_lines(
     gfx: &mut Gfx,
     x: i32,

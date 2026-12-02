@@ -1,12 +1,8 @@
-//! Endpoint URIs of Global Discovery (`discovery::global::resolve_endpoint_uri`) with host
-//! names: a name is resolved, and the first address that is not unspecified is kept.
-
 use syncthing_core::discovery::global::{resolve_endpoint_uri, PeerEndpoint};
 use syncthing_core::DeviceId;
 
 #[test]
 fn a_host_name_is_resolved_to_a_usable_address() {
-    // `localhost` resolves to loopback addresses, never to an unspecified one.
     match resolve_endpoint_uri("tcp://localhost:22000") {
         Some(PeerEndpoint::Direct(addr)) => {
             assert_eq!(addr.port(), 22000);

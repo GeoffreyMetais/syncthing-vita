@@ -1,7 +1,3 @@
-//! Tab 4 (`Settings & Log` / `Settings`): Dark / Pure-Black OLED theme switcher,
-//! `QR / ID` modal shortcut, UI language (`Change Language`), declined folder offers (`Clear Declined`), and the latest
-//! BEP/1.0 & TLS 1.3 protocol log lines (`Open`: full-screen log viewer, `ui/screens/logs.rs`).
-
 use crate::domain::{
     AppState, FocusSlot, HitMap, Hotspot, LanguagePreference, Rect, ShortcutKey, ThemeMode,
     UiAction, SETTINGS_ROW_DECLINED, SETTINGS_ROW_DEVICES, SETTINGS_ROW_DISPLAY,
@@ -19,19 +15,14 @@ use crate::ui::widgets::{
     action_width, draw_action_hotspot, draw_card, draw_hint_bar, draw_page_title, Hint,
 };
 
-/// Height of the display & theme card.
 const DISPLAY_CARD_H: i32 = 110;
 
-/// Vertical centre of the theme card action: beside the short "Colour Theme"
-/// label, between the section header and the full-width description line.
 const THEME_ACTIONS_Y: i32 = CONTENT_Y + 42;
 
-/// Renders Tab 4: **Settings & Log** (`Settings`).
 pub fn render_settings_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     draw_page_title(gfx, th, s.settings_title, Some(s.settings_subtitle));
 
-    // 1. Display & Theme Settings Card
     draw_card(
         gfx,
         th,
@@ -41,7 +32,6 @@ pub fn render_settings_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: 
         DISPLAY_CARD_H,
         true,
     );
-    // Touching the card (outside its button) or pressing `Square` switches the theme.
     hits.add(Hotspot {
         rect: Rect::new(CONTENT_X, CONTENT_Y, CONTENT_W, DISPLAY_CARD_H),
         action: UiAction::ToggleTheme,
@@ -75,7 +65,6 @@ pub fn render_settings_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: 
     let w_theme = action_width(gfx, PadButton::Cross, s.action_switch_theme);
     let bx_theme = CONTENT_R - 20 - w_theme;
 
-    // The action ends above this line, so the description gets the full card width.
     gfx.text_fit(
         lx,
         CONTENT_Y + 72,
@@ -113,16 +102,12 @@ pub fn render_settings_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: 
         s.settings_saver_auto_hint,
     );
 
-    // 2. Devices & Pairing Card
     render_devices(gfx, th, state, hits);
 
-    // 3. UI Language Card
     render_language(gfx, th, state, hits);
 
-    // 4. Declined Folder Offers Card
     render_declined_folders(gfx, th, state, hits);
 
-    // 5. Protocol Event Log Card (latest lines; the full log opens on its own screen)
     render_log_card(gfx, th, state, hits);
 
     draw_hint_bar(
@@ -142,7 +127,6 @@ pub fn render_settings_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: 
     );
 }
 
-/// Dedicated card for device pairing (`Add device`) and viewing this PS Vita's `QR / ID`.
 fn render_devices(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let y = SETTINGS_DEVICES_Y;
@@ -210,13 +194,11 @@ fn render_devices(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitM
     }
 }
 
-/// Card showing the UI language (system default or a fixed one) with a `Change Language` button.
 fn render_language(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let y = SETTINGS_LANGUAGE_Y;
     let h = SETTINGS_LANGUAGE_B - SETTINGS_LANGUAGE_Y;
     draw_card(gfx, th, CONTENT_X, y, CONTENT_W, h, false);
-    // Touching the card anywhere cycles the language.
     hits.add(Hotspot {
         rect: Rect::new(CONTENT_X, y, CONTENT_W, h),
         action: UiAction::CycleLanguage,
@@ -271,7 +253,6 @@ fn render_language(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hit
     );
 }
 
-/// Card listing folder offers declined in the `FolderOffer` modal, with a `Clear Declined` button.
 fn render_declined_folders(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let y = SETTINGS_DECLINED_Y;
@@ -332,8 +313,6 @@ fn render_declined_folders(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: 
     );
 }
 
-/// Card with the latest protocol log lines. Touching it, or its `Open` button, opens the
-/// full-screen log viewer.
 fn render_log_card(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let ly = SETTINGS_DECLINED_B + 8;

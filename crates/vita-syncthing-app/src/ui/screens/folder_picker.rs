@@ -1,5 +1,3 @@
-//! Tab 3 (`Files` / `FolderPicker`): Interactive `ux0:` directory browser and folder presets.
-
 use crate::domain::{
     AppState, FocusSlot, HitMap, Hotspot, PickerMode, Rect, ScrollArea, ScrollTarget, UiAction,
     BROWSER_ROWS,
@@ -14,12 +12,9 @@ use crate::ui::widgets::{
     draw_scrollbar, Hint,
 };
 
-/// Height of a folder row (rows are `BROWSER_STEP` apart).
 const BROWSER_ROW_H: i32 = 38;
-/// Horizontal margin added left of a row's `Open` chip to form its touch target.
 const CHIP_TOUCH_MARGIN: i32 = 16;
 
-/// Renders Tab 3: **Files** (`FolderPicker`).
 pub fn render_folder_picker_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let (page_title, share_name) = if state.picker.mode == PickerMode::CreateNewShare {
@@ -35,7 +30,6 @@ pub fn render_folder_picker_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, h
 
     draw_page_title(gfx, th, page_title, Some(&share_name));
 
-    // Top Breadcrumb bar card
     draw_card(gfx, th, CONTENT_X, 80, CONTENT_W, 42, false);
     gfx.icon(
         Icon::Folder,
@@ -87,7 +81,6 @@ pub fn render_folder_picker_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, h
     let top = state.picker.top_idx;
     let total = state.picker.items.len();
 
-    // Dragging a finger over the rows scrolls the list.
     hits.add_scroll_area(ScrollArea {
         rect: Rect::new(
             CONTENT_X,
@@ -127,7 +120,6 @@ pub fn render_folder_picker_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, h
         } else {
             Icon::Folder
         };
-        // Folders already shared are greyed out and cannot be selected.
         let ic_col = if item.is_shared {
             th.faint
         } else if item.is_preset {
@@ -144,7 +136,6 @@ pub fn render_folder_picker_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, h
         } else {
             s.action_open
         };
-        // The row chooses the folder; its `Open` chip enters it instead.
         hits.add(Hotspot {
             rect: Rect::new(CONTENT_X, y, CONTENT_W - 14, BROWSER_ROW_H),
             action: UiAction::PickerSelect(idx),

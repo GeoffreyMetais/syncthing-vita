@@ -1,5 +1,3 @@
-//! French (`fr`) string catalog for VitaSyncthing.
-
 use super::{Messages, Strings};
 use crate::domain::Language;
 
@@ -7,7 +5,6 @@ pub static STRINGS_FR: Strings = Strings {
     messages: &MESSAGES_FR,
     language: Language::French,
 
-    // Common Actions
     action_cancel: "Annuler",
     action_save: "Enregistrer",
     action_delete: "Supprimer",
@@ -43,7 +40,6 @@ pub static STRINGS_FR: Strings = Strings {
     action_hide_keyboard: "Masquer clavier",
     action_backspace: "Effacer",
 
-    // Status Badges & Chips
     status_ready: "Prêt",
     status_offline: "Hors ligne",
     status_syncing: "Synchronisation",
@@ -54,7 +50,6 @@ pub static STRINGS_FR: Strings = Strings {
     share_mode_read_only: "Lecture seule",
     share_mode_send_only: "Envoi seul",
 
-    // Navigation & Sidebar
     tab_overview: "Aperçu",
     tab_files: "Fichiers",
     tab_settings: "Paramètres",
@@ -66,7 +61,6 @@ pub static STRINGS_FR: Strings = Strings {
     protocol_tls: "BEP/1.0 TLS 1.3",
     protocol_discovery: "UDP 21027...",
 
-    // Controller Hints
     hint_navigate: "Naviguer",
     hint_select: "Sélectionner",
     hint_toggle: "Basculer",
@@ -96,26 +90,22 @@ pub static STRINGS_FR: Strings = Strings {
     hint_confirm_add: "Confirmer & Ajouter",
     hint_type_key: "Saisir touche",
 
-    // Screen 1: Dashboard (Overview)
     dashboard_title: "Aperçu",
     hero_this_device: "Cet appareil",
     hero_device_name: "PlayStation Vita",
     hero_device_id_label: "ID de l'appareil",
 
-    // Screen 2: Shared Folders
     msg_no_shares: "Aucun dossier partagé configuré",
     msg_no_shares_hint_1:
         "Appuyez sur Triangle (Nouveau partage) pour créer un partage sur votre PS Vita,",
     msg_no_shares_hint_2: "ou touchez la carte de synchro pour importer les dossiers d'un pair.",
 
-    // Screen 3: Files & Folder Picker
     picker_title_create: "Partager un dossier",
     picker_subtitle_create:
         "Sélectionnez un dossier à partager, ouvrez-le pour explorer ses sous-dossiers",
     picker_title_choose: "Choisir le dossier cible",
     picker_default_share: "Partage par défaut",
 
-    // Screen 4: Settings & Protocol Log
     settings_title: "Paramètres & Journal",
     settings_subtitle: "Affichage & BEP/1.0",
     settings_sec_display: "AFFICHAGE ET ÉCONOMISEUR OLED",
@@ -133,7 +123,6 @@ pub static STRINGS_FR: Strings = Strings {
     settings_language_system: "Langue du système",
     action_change_language: "Changer de langue",
 
-    // Log viewer
     logs_title: "Journal",
     logs_scope_session: "Cette session",
     logs_scope_history: "Historique complet · syncthing.log",
@@ -144,16 +133,13 @@ pub static STRINGS_FR: Strings = Strings {
     hint_older: "Plus anciens",
     hint_newer: "Plus récents",
 
-    // Screensaver
     saver_wake_hint: "Touchez l'écran ou appuyez sur une touche pour réactiver",
 
-    // Modals: Create Share
     modal_create_share_title: "Créer un nouveau partage",
     modal_create_share_subtitle:
         "Choisissez un dossier prédéfini ou explorez ux0: pour créer un partage",
     modal_create_share_browse_sub: "Ouvrir l'explorateur interactif de répertoires ux0:",
 
-    // Modals: Manage Devices
     modal_manage_devices_default_title: "Partage",
     modal_manage_devices_subtitle_incomplete:
         "Liez au moins un appareil pour finaliser la création de ce partage",
@@ -165,7 +151,6 @@ pub static STRINGS_FR: Strings = Strings {
     modal_manage_devices_empty_hint:
         "Appuyez sur Carré (Ajouter par ID) ou Triangle pour scanner le réseau.",
 
-    // Modals: Add Device
     modal_add_device_title: "Ajouter un appareil distant par ID",
     modal_add_device_subtitle:
         "Saisissez l'ID court à 7 caractères (recommandé) ou l'ID complet à 56 caractères",
@@ -176,20 +161,17 @@ pub static STRINGS_FR: Strings = Strings {
     modal_add_device_name_empty: "(toucher pour saisir un nom)",
     modal_add_device_confirm: "Ajouter l'appareil",
 
-    // Modals: Confirm Delete
     modal_delete_share_title: "Supprimer ce partage ?",
     modal_delete_share_subtitle: "Le dossier cesse de se synchroniser avec tous les appareils liés",
     modal_delete_share_decline_hint:
         "Les offres futures des pairs seront refusées (modifiable dans Paramètres).",
 
-    // Modals: Confirm Revert (read-only share)
     action_revert: "Restaurer",
     modal_revert_title: "Annuler les modifications locales ?",
     modal_revert_subtitle: "La version des pairs remplace celle de la PS Vita",
     modal_revert_added_hint: "Les fichiers ajoutés sur la PS Vita sont supprimés.",
     modal_revert_restored_hint: "Les fichiers modifiés ou supprimés sont retéléchargés.",
 
-    // Modals: Confirm Quit
     modal_quit_title: "Quitter VitaSync ?",
     modal_quit_subtitle: "Confirmez si vous souhaitez quitter et retourner à la LiveArea",
     modal_quit_syncing_warn: "Une synchronisation BEP/1.0 est actuellement en cours.",
@@ -198,7 +180,6 @@ pub static STRINGS_FR: Strings = Strings {
     modal_quit_idle_hint:
         "Toutes les configurations de partage et paramètres sont enregistrés sur ux0:.",
 
-    // Modals: Device ID
     modal_device_id_title: "ID de l'appareil PS Vita Syncthing",
     modal_device_id_subtitle:
         "Scannez ce QR code dans Syncthing (Ajouter un appareil) ou saisissez l'ID",
@@ -209,24 +190,20 @@ pub static STRINGS_FR: Strings = Strings {
     modal_device_id_full_label: "ID de l'appareil à 56 caractères :",
     modal_device_id_scan_hint: "Sur tél./PC : Syncthing > Appareils > Ajouter > Scanner QR",
 
-    // Modals: Folder Offer
     modal_folder_offer_title: "Nouveau dossier partagé",
     modal_folder_offer_hint:
         "Acceptez pour choisir un dossier sur ux0:. Rien ne se synchronise avant activation.",
 
-    // Modals: Device Offer
     modal_device_offer_title: "Nouvel appareil",
     modal_device_offer_hint:
         "Accepter autorise cet appareil à se connecter et proposer des dossiers partagés.",
     modal_device_offer_via_relay: "un relais Syncthing",
 
-    // Modals: Scan QR
     modal_scan_qr_title: "Scanner le QR code de l'appareil",
     modal_scan_qr_subtitle:
         "Syncthing : Actions > Afficher l'ID, puis visez avec la caméra arrière",
 };
 
-/// FR templates for `UiText` messages.
 pub static MESSAGES_FR: Messages = Messages {
     ready_tap_sync_card: "Prêt · Touchez la carte de synchro pour synchroniser",
     ready_manual_pairing: "Prêt (appairage LAN manuel)",

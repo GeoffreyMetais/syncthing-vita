@@ -1,7 +1,3 @@
-//! Full-screen protocol log viewer: opened from the `Settings` log card (touch or D-pad),
-//! scrolling (D-pad, `L` / `R`, touch), `Show All` history from `syncthing.log`, and its
-//! geometry in every language.
-
 mod common;
 
 use common::{drag_over, draw, press, rects_of, tap_action, tap_rect, temp_test_dir};
@@ -25,7 +21,6 @@ const LANGUAGES: [Language; 5] = [
     Language::Italian,
 ];
 
-/// State on the `Settings` tab with `lines` lines logged in this session.
 fn setup(name: &str, lines: usize) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);
@@ -41,7 +36,6 @@ fn view(state: &AppState) -> &LogView {
     state.log_view.as_ref().expect("log viewer open")
 }
 
-/// Visible range of the open viewer.
 fn window(state: &AppState) -> (usize, usize) {
     let v = view(state);
     v.window(v.lines(&state.logs).len())
@@ -50,13 +44,11 @@ fn window(state: &AppState) -> (usize, usize) {
 #[test]
 fn test_touching_the_log_card_opens_the_viewer_and_circle_closes_it() {
     let (dir, repo, mut state) = setup("logs-open-touch", 3);
-    // The whole card is a touch target, not only its `Open` button.
     let card = rects_of(&mut state, UiAction::OpenLogs)[0];
     tap_rect(&mut state, &repo, card);
     assert!(state.log_view.is_some());
     assert_eq!(view(&state).scope, LogScope::Session);
 
-    // The viewer covers the sidebar: no tab is reachable while it is open.
     draw(&mut state);
     assert!(!state
         .hit_map
@@ -70,7 +62,6 @@ fn test_touching_the_log_card_opens_the_viewer_and_circle_closes_it() {
     assert!(state.log_view.is_none());
     assert_eq!(state.active_tab, ActiveTab::Settings);
 
-    // Back on Settings: touching the `Back` hint of the viewer works too.
     tap_action(&mut state, &repo, UiAction::OpenLogs);
     tap_action(&mut state, &repo, UiAction::CloseLogs);
     assert!(state.log_view.is_none());
@@ -95,14 +86,12 @@ fn test_viewer_scrolls_by_line_and_page_and_stays_in_bounds() {
     let total = 60;
     let (dir, repo, mut state) = setup("logs-scroll", total);
     tap_action(&mut state, &repo, UiAction::OpenLogs);
-    // Opens on the newest lines.
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS, total));
 
     press(&mut state, &repo, BTN_UP);
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS - 1, total - 1));
     press(&mut state, &repo, BTN_DOWN);
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS, total));
-    // Already at the newest line: `Down` stays there.
     press(&mut state, &repo, BTN_DOWN);
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS, total));
 
@@ -114,7 +103,6 @@ fn test_viewer_scrolls_by_line_and_page_and_stays_in_bounds() {
     press(&mut state, &repo, BTN_R);
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS, total));
 
-    // Paging past the oldest line stops on it.
     for _ in 0..10 {
         press(&mut state, &repo, BTN_L);
     }
@@ -122,7 +110,6 @@ fn test_viewer_scrolls_by_line_and_page_and_stays_in_bounds() {
     press(&mut state, &repo, BTN_DOWN);
     assert_eq!(window(&state), (1, LOG_VIEW_ROWS + 1));
 
-    // Touching the upper / lower half of the list pages too.
     tap_action(&mut state, &repo, UiAction::ScrollLogsNewer);
     assert_eq!(
         window(&state),
@@ -156,7 +143,6 @@ fn test_new_lines_follow_at_the_bottom_and_keep_a_scrolled_back_window() {
 #[test]
 fn test_show_all_loads_the_log_history_and_toggles_back() {
     let dir = temp_test_dir("logs-history");
-    // Lines logged by previous runs of the app.
     let old: String = (0..30)
         .map(|i| format!("[VITA-SYNCTHING] old run {i}\n"))
         .collect();
@@ -176,7 +162,6 @@ fn test_show_all_loads_the_log_history_and_toggles_back() {
     assert_eq!(lines[0], "old run 0", "the file prefix is not displayed");
     assert_eq!(lines[30], "this run");
 
-    // Lines logged while the history is shown are appended to it.
     ShareService::log_event(&mut state, &repo, "while viewing");
     assert_eq!(
         view(&state).lines(&state.logs).last().unwrap(),
@@ -246,8 +231,6 @@ fn test_viewer_geometry_in_every_language() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The log is rotated above `LOG_MAX_BYTES`: it never grows without bound, and the history
-/// still spans the rotated file and the current one, oldest first.
 #[test]
 fn test_log_file_is_rotated_and_history_spans_both_files() {
     use vita_syncthing_app::domain::defaults::LOG_MAX_BYTES;
@@ -292,18 +275,14 @@ fn test_dragging_over_the_log_lines_scrolls_them_with_the_finger() {
         .step;
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS, total));
 
-    // Finger moved down by five lines: older lines come into view, no page jump.
     drag_over(&mut state, &repo, ScrollTarget::LogLines, 5 * step, 5);
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS - 5, total - 5));
-    // Finger moved up by two lines: back towards the newest ones.
     drag_over(&mut state, &repo, ScrollTarget::LogLines, -2 * step, 2);
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS - 3, total - 3));
-    // Far past either end, the window stops on the oldest / newest lines.
     drag_over(&mut state, &repo, ScrollTarget::LogLines, 200 * step, 10);
     assert_eq!(window(&state), (0, LOG_VIEW_ROWS));
     drag_over(&mut state, &repo, ScrollTarget::LogLines, -200 * step, 10);
     assert_eq!(window(&state), (total - LOG_VIEW_ROWS, total));
-    // The viewer stays open.
     assert!(state.log_view.is_some());
     let _ = std::fs::remove_dir_all(&dir);
 }

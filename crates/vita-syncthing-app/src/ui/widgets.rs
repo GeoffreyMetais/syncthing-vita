@@ -1,6 +1,3 @@
-//! Reusable VitaSend-style UI widgets (`draw_card`, `draw_chip`, `draw_action`, `draw_row_tick`,
-//! `draw_progress`, `draw_scrollbar`, `draw_page_title`, `draw_chrome`, `draw_hints`, `draw_toast`).
-
 use crate::domain::{
     ActiveTab, AppState, FocusSlot, HitMap, Hotspot, NavFocus, PadKey, Rect, ShortcutKey, UiAction,
     UiText,
@@ -70,10 +67,6 @@ pub fn draw_action(
     w
 }
 
-/// Draws an action pill like [`draw_action`] and declares it in the frame's `HitMap`: touching
-/// it, pressing `Cross` while it holds D-pad focus `focus`, or pressing its face button `btn`
-/// (`Cross` excepted) all trigger `action`. The focus ring is drawn when `focused`.
-/// Returns the pill width.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_action_hotspot(
     gfx: &mut Gfx,
@@ -101,12 +94,10 @@ pub fn draw_action_hotspot(
     w
 }
 
-/// D-pad focus ring around an action pill drawn by `draw_action` at (`x`, `cy`) with width `w`.
 pub fn draw_focus_ring(gfx: &mut Gfx, th: &UiTheme, x: i32, cy: i32, w: i32) {
     gfx.rrect_outline(x - 4, cy - 21, w + 8, 42, 21, 2, th.accent_hi);
 }
 
-/// Circular checkbox modeled after VitaSend `row_tick`.
 pub fn draw_row_tick(gfx: &mut Gfx, th: &UiTheme, cx: i32, cy: i32, on: bool) {
     if on {
         gfx.circle(cx as f32, cy as f32, 10.0, th.accent);
@@ -126,7 +117,6 @@ pub fn draw_progress(gfx: &mut Gfx, x: i32, y: i32, w: i32, h: i32, pct: u32, co
     gfx.rrect(x, y, fw.max(h), h, h / 2, col);
 }
 
-/// Draws an animated indeterminate progress bar for initialization steps before any bytes arrive.
 pub fn draw_indeterminate_progress(
     gfx: &mut Gfx,
     x: i32,
@@ -191,8 +181,6 @@ pub fn draw_page_title(gfx: &mut Gfx, th: &UiTheme, title: &str, right: Option<&
     }
 }
 
-/// Draws the screen background, the sidebar (tabs, transfer card, status) and declares the
-/// sidebar's interactive elements.
 pub fn draw_chrome(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let tabs = [
@@ -209,7 +197,6 @@ pub fn draw_chrome(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hit
         gfx.rect(0, HINT_Y, GFX_W, 1, th.border);
     }
 
-    // Top-left VitaSend-style rounded logo + title
     gfx.rrect(20, 22, 40, 40, 12, th.accent);
     gfx.icon(Icon::Logo, 40.0, 42.0, 34.0, rgb(255, 255, 255));
     gfx.text(
@@ -222,7 +209,6 @@ pub fn draw_chrome(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hit
         s.app_title,
     );
 
-    // Sidebar tabs
     for (i, &(name, icon, tab)) in tabs.iter().enumerate() {
         let y = 90 + (i as i32) * 50;
         let on = state.active_tab == tab;
@@ -234,7 +220,6 @@ pub fn draw_chrome(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hit
         });
         if on {
             gfx.rrect(12, y, SIDEBAR_W - 24, 44, 12, th.accent_bg);
-            // A thicker, brighter outline shows the sidebar has D-pad focus
             let (width, col) = if state.nav.focus == NavFocus::Sidebar {
                 (2, th.accent_hi)
             } else {
@@ -249,7 +234,6 @@ pub fn draw_chrome(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hit
 
     draw_transfer_card(gfx, th, s, state, hits);
 
-    // Sidebar bottom Wi-Fi & version status
     let base = HINT_Y - 18;
     let wifi_ok = state.status_line != UiText::ScanningLan;
     gfx.icon(
@@ -285,8 +269,6 @@ pub fn draw_chrome(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hit
     );
 }
 
-/// One entry of the bottom hint bar: the button(s) it shows, what they do, and optionally the
-/// action triggered by that button and by touching the hint.
 #[derive(Debug, Clone, Copy)]
 pub struct Hint<'a> {
     pub button: PadButton,
@@ -296,7 +278,6 @@ pub struct Hint<'a> {
 }
 
 impl<'a> Hint<'a> {
-    /// A purely informative hint (navigation, tabs, ...).
     pub const fn info(button: PadButton, second: Option<PadButton>, label: &'a str) -> Self {
         Self {
             button,
@@ -306,7 +287,6 @@ impl<'a> Hint<'a> {
         }
     }
 
-    /// A hint whose button triggers `action`; touching the hint does the same.
     pub const fn action(button: PadButton, label: &'a str, action: UiAction) -> Self {
         Self {
             button,
@@ -317,8 +297,6 @@ impl<'a> Hint<'a> {
     }
 }
 
-/// Face button an element displaying `button` declares as its shortcut (`Cross` is reserved
-/// for the focused element, the other buttons are handled globally).
 fn shortcut_of(button: PadButton) -> Option<ShortcutKey> {
     match button {
         PadButton::Circle => Some(ShortcutKey::Circle),
@@ -328,7 +306,6 @@ fn shortcut_of(button: PadButton) -> Option<ShortcutKey> {
     }
 }
 
-/// Width of a hint: its button glyph(s) and its label.
 fn hint_width(gfx: &mut Gfx, hint: &Hint, size: i32) -> i32 {
     let second = hint
         .second
@@ -340,8 +317,6 @@ fn hint_width(gfx: &mut Gfx, hint: &Hint, size: i32) -> i32 {
         + gfx.text_width(15, FontWeight::Medium, hint.label)
 }
 
-/// Draws the bottom hint bar and declares its actionable hints in the frame's `HitMap`:
-/// touching a hint, or pressing the face button it shows, triggers its action.
 pub fn draw_hint_bar(gfx: &mut Gfx, th: &UiTheme, hits: &mut HitMap, items: &[Hint]) {
     gfx.rect(0, HINT_Y, GFX_W, GFX_H - HINT_Y, th.sidebar);
     if th.divider {
@@ -352,7 +327,6 @@ pub fn draw_hint_bar(gfx: &mut Gfx, th: &UiTheme, hits: &mut HitMap, items: &[Hi
     let mut x = 22;
     for hint in items {
         let start_x = x;
-        // A hint that does not fit on the bar is left out instead of being cut off.
         if start_x + hint_width(gfx, hint, size) > GFX_W - HINT_TOUCH_MARGIN {
             break;
         }
@@ -391,7 +365,6 @@ pub fn draw_hint_bar(gfx: &mut Gfx, th: &UiTheme, hits: &mut HitMap, items: &[Hi
     }
 }
 
-/// Button a touch element showing `button` stands for (none for the D-pad glyphs).
 fn pad_key_of(button: PadButton) -> Option<PadKey> {
     match button {
         PadButton::Cross => Some(PadKey::Cross),
@@ -406,7 +379,6 @@ fn pad_key_of(button: PadButton) -> Option<PadKey> {
     }
 }
 
-/// Declares a touch-only element of a modal dialog covering (`x`, `y`, `w`, `h`).
 pub fn declare_touch(hits: &mut HitMap, x: i32, y: i32, w: i32, h: i32, action: UiAction) {
     hits.add(Hotspot {
         rect: Rect::new(x, y, w, h),
@@ -416,9 +388,6 @@ pub fn declare_touch(hits: &mut HitMap, x: i32, y: i32, w: i32, h: i32, action: 
     });
 }
 
-/// Declares what touching a modal dialog does outside its buttons: `outside` its card
-/// (`x`, `y`, `w`, `h`) and `inside` it. `None` absorbs the touch. Call it right after drawing
-/// the card, before the modal's own elements.
 pub fn declare_modal(
     hits: &mut HitMap,
     (x, y, w, h): (i32, i32, i32, i32),
@@ -430,15 +399,10 @@ pub fn declare_modal(
     declare_touch(hits, x, y, w, h, action(inside));
 }
 
-/// Horizontal padding inside a modal card.
 pub const MODAL_PAD_X: i32 = 28;
 
-/// Offset of the header text from the left padding (after the icon disc).
 pub const MODAL_HEADER_TEXT_DX: i32 = 52;
 
-/// Draws the dimmed backdrop and the modal card (shadow, fill, outline), centred on screen,
-/// and declares the modal's touch area (`close_key` outside the card, `extra_key` inside).
-/// Returns the card's top-left corner `(dx, dy)`.
 pub fn draw_modal_card(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -459,7 +423,6 @@ pub fn draw_modal_card(
     (dx, dy)
 }
 
-/// Header of a modal card: icon disc, bold title, optional subtitle line.
 pub struct ModalHeader<'a> {
     pub icon: Icon,
     pub icon_size: f32,
@@ -467,13 +430,10 @@ pub struct ModalHeader<'a> {
     pub icon_disc: Color,
     pub title: &'a str,
     pub subtitle: Option<(&'a str, Color)>,
-    /// Compact variant (scan QR, add device): smaller disc, title and subtitle offsets.
     pub compact: bool,
 }
 
 impl<'a> ModalHeader<'a> {
-    /// Standard header: disc at `dy + 40`, 21 px bold title at `dy + 31`, 14 px subtitle at
-    /// `dy + 54`.
     pub fn new(
         icon: Icon,
         icon_size: f32,
@@ -492,21 +452,17 @@ impl<'a> ModalHeader<'a> {
         }
     }
 
-    /// Adds a subtitle line in `colour`.
     pub fn subtitle(mut self, text: &'a str, colour: Color) -> Self {
         self.subtitle = Some((text, colour));
         self
     }
 
-    /// Compact variant: disc at `dy + 38`, 20 px title at `dy + 29`, 13 px subtitle at `dy + 51`.
     pub fn compact(mut self) -> Self {
         self.compact = true;
         self
     }
 }
 
-/// Draws a modal header fitted to `text_max_w`. Returns the left content margin
-/// (`dx + MODAL_PAD_X`).
 pub fn draw_modal_header(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -559,8 +515,6 @@ pub fn draw_modal_header(
     lx
 }
 
-/// Draws the horizontal separator under a modal header, `sep_dy` below the card top
-/// (76 for a full header, 70 for the compact one).
 pub fn draw_modal_separator(gfx: &mut Gfx, th: &UiTheme, dx: i32, dy: i32, w: i32, sep_dy: i32) {
     gfx.line(
         (dx + 24) as f32,
@@ -572,8 +526,6 @@ pub fn draw_modal_separator(gfx: &mut Gfx, th: &UiTheme, dx: i32, dy: i32, w: i3
     );
 }
 
-/// Draws an action pill of a modal dialog like [`draw_action`]; touching it is the same as
-/// pressing the button it shows. Returns the pill width.
 pub fn draw_press_button(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -597,8 +549,6 @@ pub fn draw_press_button(
     w
 }
 
-/// Draws the hint bar of a modal dialog: touching a hint is the same as pressing the (single)
-/// button it shows.
 pub fn draw_press_hints(
     gfx: &mut Gfx,
     th: &UiTheme,

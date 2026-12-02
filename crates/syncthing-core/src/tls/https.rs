@@ -1,11 +1,3 @@
-//! HTTPS connections to Syncthing infrastructure servers (Global Discovery, relay pool).
-//!
-//! As in Syncthing, a server URL may pin the server certificate with `?id=<device ID>`
-//! (the official discovery servers use a self-signed certificate): a pinned certificate is
-//! accepted when its SHA-256 matches; any other one must chain to a public root
-//! (`webpki-roots`) and match the host name. Global Discovery announcements also present our
-//! own certificate: the server learns our `DeviceId` from it.
-
 use std::io;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::Arc;
@@ -24,18 +16,13 @@ use super::BepTlsStream;
 use crate::cert::DeviceIdentity;
 use crate::device_id::DeviceId;
 
-/// How HTTPS requests reach the infrastructure servers. The default connects directly and
-/// trusts the public roots (`webpki-roots`) only.
 #[derive(Debug, Clone, Default)]
 pub struct HttpsClient {
-    /// HTTP proxy every request is tunnelled through (`CONNECT`).
     pub proxy: Option<HttpProxy>,
-    /// Roots trusted in addition to the public ones (e.g. the CA of a TLS-inspecting proxy).
     pub extra_roots: Vec<CertificateDer<'static>>,
 }
 
 impl HttpsClient {
-    /// Adds the certificates of a PEM bundle to the trusted roots; returns how many.
     pub fn add_pem_roots(&mut self, pem: &[u8]) -> usize {
         let before = self.extra_roots.len();
         self.extra_roots
@@ -44,24 +31,17 @@ impl HttpsClient {
     }
 }
 
-/// Query flags of Syncthing discovery URLs that configure the client (`?nolookup`, ...).
 const CLIENT_ONLY_FLAGS: [&str; 3] = ["nolookup", "noannounce", "insecure"];
 
-/// A Syncthing infrastructure server: `https://host[:port]/path[?query]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpsServer {
     pub host: String,
     pub port: u16,
-    /// Path and query sent in the request line (e.g. `/v2/`); `id=` and the client-only flags
-    /// (`nolookup`, `noannounce`, `insecure`) are kept out.
     pub path: String,
-    /// `?id=` pin of the server certificate.
     pub pinned_id: Option<DeviceId>,
 }
 
 impl HttpsServer {
-    /// Parses `https://host[:port][/path][?query]`; an `id=<device ID>` query parameter pins
-    /// the server certificate and is removed from [`Self::path`]. `None` if invalid.
     pub fn parse(url: &str) -> Option<Self> {
         let rest = url.trim().strip_prefix("https://")?;
         let (authority, path_query) = match rest.find(['/', '?']) {
@@ -75,7 +55,6 @@ impl HttpsServer {
         let mut kept = Vec::new();
         for param in query.split('&').filter(|p| !p.is_empty()) {
             match param.strip_prefix("id=") {
-                // The pin is compared with the full certificate hash: a short ID is invalid.
                 Some(id) => {
                     let id = DeviceId::parse_user_id(id).ok()?;
                     if id.is_short_placeholder() {
@@ -83,7 +62,6 @@ impl HttpsServer {
                     }
                     pinned_id = Some(id);
                 }
-                // Syncthing's client-side flags, not meant for the server.
                 None if CLIENT_ONLY_FLAGS.contains(&param) => {}
                 None => kept.push(param),
             }
@@ -101,7 +79,6 @@ impl HttpsServer {
         })
     }
 
-    /// `host` or `host:port` for the HTTP `Host` header.
     pub fn host_header(&self) -> String {
         let host = if self.host.contains(':') {
             format!("[{}]", self.host)
@@ -116,7 +93,6 @@ impl HttpsServer {
     }
 }
 
-/// Splits `host`, `host:port` or `[v6]:port` (default port 443).
 fn split_host_port(authority: &str) -> Option<(String, u16)> {
     if authority.is_empty() {
         return None;
@@ -140,7 +116,6 @@ fn split_host_port(authority: &str) -> Option<(String, u16)> {
     (!host.is_empty()).then(|| (host.to_owned(), port))
 }
 
-/// Filters resolved socket addresses for TCP connection attempts (`SceNet` on PS Vita is IPv4-only).
 pub fn select_connect_addrs(
     addrs: impl IntoIterator<Item = SocketAddr>,
     ipv4_only: bool,
@@ -174,8 +149,6 @@ fn connect_any(
     Err(last_err.unwrap_or_else(|| io::Error::new(io::ErrorKind::NotFound, "No address resolved")))
 }
 
-/// Opens an HTTPS (`http/1.1`) stream to `server` through `client`, presenting
-/// `client_identity`'s certificate when given.
 pub fn open_https_stream(
     server: &HttpsServer,
     client: &HttpsClient,

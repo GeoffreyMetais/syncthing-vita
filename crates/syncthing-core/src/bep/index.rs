@@ -1,31 +1,20 @@
-//! `Index` / `IndexUpdate` messages (types 1 and 2): file metadata, version vectors and blocks.
-
 use std::io;
 
 use super::BEP_BLOCK_SIZE;
 use crate::proto::{decode_varint, encode_bytes_field, encode_varint_field, WireIter};
 
-/// BEP `FileInfoType::FILE`.
 const FILE_TYPE_FILE: u64 = 0;
-/// BEP `FileInfoType::DIRECTORY`.
 const FILE_TYPE_DIRECTORY: u64 = 1;
-/// Deprecated BEP `FileInfoType::SYMLINK_FILE`.
 const FILE_TYPE_SYMLINK_FILE: u64 = 2;
-/// Deprecated BEP `FileInfoType::SYMLINK_DIRECTORY`.
 const FILE_TYPE_SYMLINK_DIRECTORY: u64 = 3;
-/// BEP `FileInfoType::SYMLINK`.
 const FILE_TYPE_SYMLINK: u64 = 4;
 
-/// BEP version vector counter (`Counter { uint64 id = 1; uint64 value = 2; }`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BepVersionCounter {
     pub short_device_id: u64,
     pub value: u64,
 }
 
-/// Decodes a repeated `Counter` field (as in `Index` file entries, field 9, and
-/// `DownloadProgress` updates, field 3): each item is a length-delimited `Counter` message
-/// with `id = 1` (short device ID) and `value = 2`.
 pub fn decode_version_counters(data: &[u8]) -> io::Result<Vec<BepVersionCounter>> {
     let mut counters = Vec::new();
     for c_item in WireIter::new(data) {
@@ -53,7 +42,6 @@ pub fn decode_version_counters(data: &[u8]) -> io::Result<Vec<BepVersionCounter>
     Ok(counters)
 }
 
-/// Information about a file block in `Index` / `IndexUpdate`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepBlockInfo {
     pub offset: i64,
@@ -62,7 +50,6 @@ pub struct BepBlockInfo {
     pub weak_hash: u32,
 }
 
-/// Information about a file in `Index` / `IndexUpdate`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BepFileInfo {
     pub name: String,
@@ -82,13 +69,11 @@ pub struct BepFileInfo {
 }
 
 impl BepFileInfo {
-    /// Returns `true` if this entry represents a symbolic link.
     pub fn is_symlink(&self) -> bool {
         self.symlink_target.is_some()
     }
 }
 
-/// `Index` (type 1) or `IndexUpdate` (type 2) message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepIndex {
     pub folder: String,
@@ -114,7 +99,6 @@ impl BepIndex {
         Ok(Self { folder, files })
     }
 
-    /// Encodes a full Protobuf `Index` or `IndexUpdate` message.
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         encode_bytes_field(&mut buf, 1, self.folder.as_bytes());
@@ -156,7 +140,6 @@ impl BepIndex {
                 encode_varint_field(&mut fbuf, 8, 1);
             }
 
-            // field 9: Vector version
             if !f.versions.is_empty() {
                 let mut vec_buf = Vec::new();
                 for c in &f.versions {
@@ -178,9 +161,6 @@ impl BepIndex {
                 encode_varint_field(&mut fbuf, 12, f.modified_by);
             }
             if !f.is_dir && f.symlink_target.is_none() {
-                // field 13: int32 block_size. Every block but the last has that size, so the
-                // first one gives it (the blocks of a file pulled from a peer keep the size
-                // that peer chose, 128 KiB to 16 MiB); never below the 128 KiB minimum.
                 let block_size = f
                     .blocks
                     .first()

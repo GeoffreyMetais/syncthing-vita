@@ -1,24 +1,3 @@
-//! Bidirectional BEP/1.0 synchronization session with one Syncthing peer
-//! (`1+2` multi-connection mode and optional persistent keepalive).
-//!
-//! The session runs in phases, one file each:
-//! 1. TLS connection (dialed: [`connect_and_sync`], or accepted: [`accept_and_sync`]) +
-//!    `Hello` exchange (this file, via [`crate::tls`])
-//! 2. [`cluster_exchange`]: `ClusterConfig` exchange and initial remote `Index`
-//! 3. [`secondary`]: `+2` secondary data connections
-//! 4. [`initial_sync`]: initial download, local `Index` publication, request draining
-//! 5. [`persistent`]: persistent loop (when a [`SyncControl`] is given)
-//!
-//! Public API: the entry points of this file with [`params`], [`control`], [`events`],
-//! [`outcome`] and [`tuning`]. [`context`], [`folders`] and [`upload`] are public building
-//! blocks (usable to serve requests on a custom transport); the phases are private.
-//!
-//! Shared building blocks: [`context`] (identity, storage, stats, event sink), [`folders`]
-//! (per-session folder state), [`download`] / [`upload`] (block transfers), [`keepalive`],
-//! [`params`] (what the application provides), [`tuning`] (timings it chooses),
-//! [`index_exchange`] (local index publication, runtime `ClusterConfig` / `Index`) and
-//! [`dispatch`] (primary-connection message routing).
-
 mod cluster_exchange;
 pub mod context;
 pub mod control;
@@ -71,18 +50,8 @@ use crate::tls::client::{open_bep_tls_stream, wrap_bep_tls_stream};
 use crate::tls::verifier::ObservedDeviceId;
 use crate::tls::{BepTlsStream, IncomingBepStream};
 
-/// Timeout used when opening the initial secondary connections.
 const SECONDARY_OPEN_TIMEOUT: Duration = Duration::from_millis(2000);
 
-/// Connects to `peer_addr` (TLS 1.3 + BEP/1.0) and synchronizes the folders shared with that
-/// peer:
-/// 1. primary connection, plus up to 2 secondary data connections when both sides support
-///    them (`1+2 connections` in Syncthing v2.x);
-/// 2. delta-sync download with streaming disk writes;
-/// 3. scan of the local folders and publication of the local `Index`;
-/// 4. with [`SessionParams::control`], a persistent loop serving block requests, answering
-///    `Ping`s, applying live `IndexUpdate`s and rescanning until a stop is requested or the
-///    connection ends. Without it, the call returns after one sync cycle.
 pub fn connect_and_sync<F>(
     params: &SessionParams<'_>,
     peer_addr: SocketAddr,
@@ -108,8 +77,6 @@ where
     )
 }
 
-/// Same as [`connect_and_sync`] over an already-connected `TcpStream` (e.g. a Syncthing Relay
-/// session tunnel). No secondary connection is opened: the tunnel is a single stream.
 pub fn connect_and_sync_stream<F>(
     params: &SessionParams<'_>,
     tcp: TcpStream,
@@ -142,14 +109,6 @@ where
     )
 }
 
-/// Same as [`connect_and_sync`] with a peer that connected to us: `incoming` comes from
-/// [`crate::tls::accept_bep_tls_stream`] (a TCP listener, or a relay invitation with
-/// `ServerSocket` set). [`SessionParams::expected_device_id`], when set, must match the peer.
-///
-/// When [`SessionParams::secondary_inbox`] is `Some`, our `Hello` advertises `1+2` connections
-/// (`num_connections >= 3`) and registers the active session in the inbox so secondary
-/// connections dialed by the peer can attach seamlessly. When `None` (e.g. single-stream relays),
-/// our `Hello` announces a single connection so the peer opens none.
 pub fn accept_and_sync<F>(
     params: &SessionParams<'_>,
     incoming: IncomingBepStream,
@@ -205,11 +164,9 @@ where
     let observed = || observed_device_id.lock().ok().and_then(|g| *g);
     let control = params.control.as_deref();
 
-    // 1. `Hello` exchange on the primary connection
     let peer_hello = match params.hello.exchange(&mut stream) {
         Ok(hello) => hello,
         Err(e) => {
-            // TLS succeeded but the peer refused BEP: it does not know this device yet.
             return match observed() {
                 Some(peer_device_id) => Ok(PeerHandshakeResult {
                     peer_addr,
@@ -231,7 +188,6 @@ where
         session_status: SyncSessionStatus::AwaitingPairing,
     };
 
-    // Register in SecondaryInbox (unregistered automatically when `_sec_reg` drops).
     let (inbound_sec_rx, _sec_reg) = match params.secondary_inbox.as_ref() {
         Some(inbox) => {
             let (rx, reg) = inbox.register(peer_device_id);
@@ -252,7 +208,6 @@ where
     }
     let mut folders = FolderSyncState::default();
 
-    // 2. `ClusterConfig` exchange and initial remote `Index`
     match exchange_cluster_config(&mut stream, &mut ctx, &mut folders, peer_addr, &peer_hello) {
         Ok(ClusterExchange::Established) => {}
         Ok(ClusterExchange::AwaitingPairing) => return Ok(result),
@@ -277,7 +232,6 @@ where
         }
     }
 
-    // 3. `+2` secondary data connections, if the peer supports them and direct TCP is used
     let desired_secondary = if allow_secondary {
         desired_secondary_count(&peer_hello, params.hello)
     } else {
@@ -289,7 +243,6 @@ where
         .collect();
     attach_inbound_secondaries(inbound_sec_rx.as_ref(), &mut secondaries);
 
-    // 4. Initial download, local index publication and request draining
     let initial = match run_initial_sync(
         &mut stream,
         &mut ctx,
@@ -321,7 +274,6 @@ where
         return Ok(result);
     }
 
-    // 5. Persistent session loop
     if let Some(ctrl) = control {
         let links = PersistentLinks {
             peer_addr,

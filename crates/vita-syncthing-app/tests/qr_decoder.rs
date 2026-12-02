@@ -1,9 +1,6 @@
-//! `QrDecoder`: payloads of QR codes found in greyscale camera frames, host-side (no camera).
-
 use qrcodegen::{QrCode, QrCodeEcc};
 use vita_syncthing_app::infrastructure::{QrDecoder, CAMERA_H, CAMERA_W};
 
-/// Renders `qr` (4 px per module) centred on a white frame of `width` x `height`.
 fn frame_with(qr: &QrCode, width: usize, height: usize) -> Vec<u8> {
     let scale = 4;
     let size = (qr.size() * scale) as usize;
@@ -50,7 +47,6 @@ fn test_decoder_is_reusable_between_frames() {
 #[test]
 fn test_only_the_width_by_height_area_is_read() {
     let frame = camera_frame_with_text("PADDED");
-    // Extra bytes after the frame are ignored.
     let mut padded = frame.clone();
     padded.extend_from_slice(&[0u8; 1000]);
     let mut decoder = QrDecoder::new();

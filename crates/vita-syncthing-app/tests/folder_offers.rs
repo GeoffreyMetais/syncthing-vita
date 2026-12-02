@@ -1,6 +1,3 @@
-//! `FolderOfferService`: folders shared by remote devices need the user's consent before they
-//! become shares, and declined or deleted shares do not come back on their own.
-
 mod common;
 
 use common::{press, tap_action, temp_test_dir};
@@ -56,7 +53,6 @@ fn test_accepting_offer_creates_paused_share_and_opens_folder_picker() {
     assert_eq!(state.active_tab, ActiveTab::FolderPicker);
     assert_eq!(repo.load_shares(), state.shares);
 
-    // Later ClusterConfigs for an accepted folder do not prompt again
     FolderOfferService::receive(&mut state, &repo, PEER, "docs", "Documents");
     assert!(state.folder_offers.is_empty());
     assert_eq!(state.shares[0].label, "Documents");
@@ -117,13 +113,11 @@ fn test_deleted_share_is_declined_and_does_not_come_back() {
     assert_eq!(state.ignored_folders.len(), 1);
     assert_eq!(repo.load_ignored_folders(), state.ignored_folders);
 
-    // The peer still lists the folder in its next ClusterConfig: neither a share nor a prompt
     FolderOfferService::receive(&mut state, &repo, PEER, "docs", "Docs");
     assert!(state.shares.is_empty());
     assert!(repo.load_shares().is_empty());
     assert!(state.folder_offers.is_empty());
 
-    // Clearing the declined folders lets the peer offer it again
     FolderOfferService::clear_declined(&mut state, &repo);
     FolderOfferService::receive(&mut state, &repo, PEER, "docs", "Docs");
     assert_eq!(state.folder_offers.len(), 1);
@@ -140,7 +134,6 @@ fn test_settings_clear_declined_lets_peers_offer_again() {
     assert_eq!(state.ignored_folders.len(), 1);
     state.config_dirty = false;
 
-    // Settings: Down past the devices and language cards to the declined folders card, Cross on `Clear Declined`
     state.active_tab = ActiveTab::Settings;
     state.reset_nav_for_tab();
     state.nav.focus = vita_syncthing_app::domain::NavFocus::Content;
@@ -186,7 +179,6 @@ fn test_crafted_folder_label_cannot_inject_a_share() {
     FolderOfferService::receive(&mut state, &repo, PEER, "docs", "Docs");
     FolderOfferService::accept(&mut state, &repo, 0);
 
-    // The paired peer later renames the folder with a label forging a second `shares.cfg` line.
     let crafted = format!("Docs|x|0|\nevil|Evil|ux0:tai|1|{}", PEER.to_hex());
     FolderOfferService::receive(&mut state, &repo, PEER, "docs", &crafted);
 
@@ -200,8 +192,6 @@ fn test_crafted_folder_label_cannot_inject_a_share() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A folder ID is chosen by the peer: it must never steer the default target of an accepted
-/// share outside the `sync` directory.
 #[test]
 fn test_crafted_folder_id_cannot_escape_the_sync_directory() {
     let (dir, repo, mut state) = setup("offer-traversal");
@@ -240,16 +230,13 @@ fn repeated_offers_refresh_only_the_label_of_the_same_peer_and_device() {
 
     FolderOfferService::receive(&mut state, &repo, PEER, "remote-docs", "Remote Docs");
     FolderOfferService::receive(&mut state, &repo, OTHER, "remote-docs", "Tablet Docs");
-    // The same folder offered by another device is a separate offer.
     assert_eq!(state.folder_offers.len(), 2);
     assert_eq!(state.folder_offers[1].label, "Tablet Docs");
 
-    // An empty label never erases the known one.
     FolderOfferService::receive(&mut state, &repo, PEER, "remote-docs", "");
     assert_eq!(state.folder_offers.len(), 2);
     assert_eq!(state.folder_offers[0].label, "Remote Docs");
 
-    // A new label updates the offer of that peer only.
     FolderOfferService::receive(&mut state, &repo, PEER, "remote-docs", "Renamed");
     assert_eq!(state.folder_offers[0].label, "Renamed");
     assert_eq!(state.folder_offers[1].label, "Tablet Docs");
@@ -266,7 +253,6 @@ fn offer_log_names_the_peer_and_the_folder() {
         .iter()
         .any(|l| l == "MacBook wants to share 'Remote Docs' (remote-docs): waiting for approval"));
 
-    // A peer unknown to the registry is named by its short ID.
     FolderOfferService::receive(&mut state, &repo, THIRD, "other", "");
     let unknown = format!(
         "Device {} wants to share 'other' (other): waiting for approval",
@@ -274,7 +260,6 @@ fn offer_log_names_the_peer_and_the_folder() {
     );
     assert!(state.logs.iter().any(|l| l == &unknown));
 
-    // device_name: known name, the placeholder of a known ID, or the short ID.
     assert_eq!(FolderOfferService::device_name(&state, &PEER), "MacBook");
     let placeholder = DeviceId::parse_user_id(&PEER.short()).unwrap();
     assert_eq!(
@@ -304,7 +289,6 @@ fn accepting_an_offer_links_its_device_to_an_existing_share_once() {
     assert!(state.folder_offers.is_empty());
     assert_eq!(repo.load_shares()[0].shared_devices, vec![PEER, OTHER]);
 
-    // Accepting an offer whose device is already linked does not duplicate it.
     FolderOfferService::receive(&mut state, &repo, PEER, "docs", "Docs");
     FolderOfferService::receive(&mut state, &repo, PEER, "docs", "Docs");
     assert!(
@@ -337,7 +321,6 @@ fn accepting_a_template_offer_uses_the_preset_folder() {
     FolderOfferService::accept(&mut state, &repo, 0);
     assert_eq!(state.shares[0].target_path, "ux0:picture/SCREENSHOT");
 
-    // Other folder IDs get a folder inside the app's sync directory.
     FolderOfferService::receive(&mut state, &repo, PEER, "custom-id", "Custom");
     FolderOfferService::accept(&mut state, &repo, 0);
     assert_eq!(
@@ -366,7 +349,6 @@ fn ignoring_a_folder_drops_only_its_offers_from_the_given_devices() {
     assert!(!state.is_folder_ignored("a", &OTHER));
     assert_eq!(repo.load_ignored_folders(), state.ignored_folders);
 
-    // Ignoring the same pair again does not record it twice.
     FolderOfferService::ignore(&mut state, &repo, "a", &[PEER]);
     assert_eq!(state.ignored_folders.len(), 1);
 
@@ -379,12 +361,10 @@ fn ignoring_closes_the_offer_modal_only_when_its_offer_is_gone() {
     FolderOfferService::receive(&mut state, &repo, OTHER, "a", "");
     FolderOfferService::receive(&mut state, &repo, PEER, "b", "");
 
-    // The open offer (index 0) still exists after ignoring `b`: the modal stays.
     state.modal = ModalDialog::FolderOffer { offer_idx: 0 };
     FolderOfferService::ignore(&mut state, &repo, "b", &[PEER]);
     assert_eq!(state.modal, ModalDialog::FolderOffer { offer_idx: 0 });
 
-    // The open offer (index 1) is the one removed: the modal closes.
     FolderOfferService::receive(&mut state, &repo, PEER, "c", "");
     state.modal = ModalDialog::FolderOffer { offer_idx: 1 };
     FolderOfferService::ignore(&mut state, &repo, "c", &[PEER]);

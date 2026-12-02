@@ -1,5 +1,3 @@
-//! Deterministic and random ECDSA P-256 X.509 certificate and DER generator for Syncthing nodes.
-
 use std::io;
 
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
@@ -9,7 +7,6 @@ use sha2::{Digest, Sha256};
 
 use crate::device_id::DeviceId;
 
-/// Cryptographic identity of a Syncthing node (X.509 DER certificate + PKCS#8 DER private key + `DeviceId`).
 #[derive(Clone)]
 pub struct DeviceIdentity {
     pub cert_der: Vec<u8>,

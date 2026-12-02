@@ -1,18 +1,3 @@
-//! `syncthing-core`: OS-agnostic Syncthing protocol implementation (BEP/1.0, TLS 1.3 & Local Discovery v4).
-//! Tested natively on `x86_64-unknown-linux-gnu` via `cargo test -p syncthing-core`
-//! (tests live in `crates/syncthing-core/tests/`).
-//!
-//! Layering (dependencies point downwards only):
-//!
-//! | Layer | Modules | I/O |
-//! | :--- | :--- | :--- |
-//! | Wire codecs & identity | [`proto`], [`device_id`], [`bep`], [`discovery::announce`], [`cert`], [`version_vector`] | none |
-//! | Local persistence | [`storage`], [`local_db`], [`folder_sync`] | filesystem |
-//! | Transport | [`tls`], [`discovery`] (UDP / LAN scan) | sockets |
-//! | Sync engine | [`session`] | orchestrates all of the above |
-//!
-//! This file only declares modules and re-exports the public API.
-
 pub mod bep;
 pub mod cert;
 pub mod device_id;

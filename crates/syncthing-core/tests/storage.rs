@@ -1,5 +1,3 @@
-//! Block storage: streaming downloads, delta sync and PS Vita path handling.
-
 mod common;
 
 use std::path::{Path, PathBuf};
@@ -13,7 +11,6 @@ fn test_delta_sync_and_local_index_roundtrip() {
     let storage = FsSyncStorage::new(&tmp_dir);
     let dev_id = DeviceId([0x11; 32]);
 
-    // Streaming block write
     let sample_data = b"Hello from PS Vita streaming block storage!";
     storage
         .prepare_download("test-folder", "save01.bin")
@@ -31,26 +28,22 @@ fn test_delta_sync_and_local_index_roundtrip() {
         .commit_download("test-folder", "save01.bin", sample_data.len() as u64)
         .expect("Commit failed");
 
-    // Local indexing
     let (local_idx, state) = storage
         .build_local_index("test-folder", dev_id, &[])
         .expect("Local indexing failed");
     assert_eq!(local_idx.files.len(), 1);
     assert_eq!(state.max_sequence, 1);
 
-    // Protobuf roundtrip of BepIndex
     let encoded_idx = local_idx.encode();
     let decoded_idx = BepIndex::decode(&encoded_idx).expect("BepIndex decoding failed");
     assert_eq!(decoded_idx.files.len(), 1);
     assert_eq!(decoded_idx.files[0].name, "save01.bin");
 
-    // Delta sync check: file is already identical on disk -> 0 outdated blocks
     let outdated = storage
         .find_outdated_blocks("test-folder", &decoded_idx.files[0])
         .expect("Delta check failed");
     assert!(outdated.is_empty(), "No blocks should be re-downloaded");
 
-    // Rescanning an unchanged folder keeps the same sequence (nothing new to advertise)
     let (_, state2) = storage
         .build_local_index("test-folder", dev_id, &[])
         .unwrap();
@@ -85,7 +78,6 @@ fn test_peer_supplied_block_sizes_are_bounded() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.bin"), b"data").unwrap();
 
-    // A block request larger than the BEP maximum is refused before any allocation.
     assert!(storage
         .read_block_for_peer("f", "a.bin", 0, BEP_MAX_BLOCK_SIZE + 1)
         .is_err());
@@ -94,8 +86,6 @@ fn test_peer_supplied_block_sizes_are_bounded() {
         b"data"
     );
 
-    // So is an index announcing an oversized or negative block, a block beyond the end of
-    // the file, or a file larger than what its blocks cover.
     for (offset, size, file_size) in [
         (0, i32::MAX, 4),
         (0, -1, 4),
@@ -141,7 +131,6 @@ fn test_interrupted_commit_restores_the_previous_file() {
         .iter()
         .any(|f| f.name == "save.bin" && !f.deleted));
 
-    // State left by a commit interrupted after the old file was set aside.
     std::fs::rename(
         dir.join("save.bin"),
         storage.download_backup_path("f", "save.bin"),

@@ -1,5 +1,3 @@
-//! `config set` options: value validation.
-
 use syncthing_cli::config::{Config, ConfigError};
 
 #[test]

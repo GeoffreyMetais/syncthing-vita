@@ -1,7 +1,3 @@
-//! Syncthing Relay Protocol v1 client (`relay://` connections through NAT): dialing a peer
-//! through a relay ([`client`]), being reachable through one ([`listen`]), the public relay
-//! list ([`pool`]).
-
 pub mod client;
 pub mod listen;
 pub mod pool;

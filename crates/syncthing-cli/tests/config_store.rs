@@ -1,5 +1,3 @@
-//! Loading `config.toml`: a missing file means the defaults, any other read error is an error.
-
 use syncthing_cli::config::{load_config, Config};
 
 use common::temp_home;

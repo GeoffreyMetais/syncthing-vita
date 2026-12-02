@@ -1,5 +1,3 @@
-//! Pure-Rust `rustls` [`CryptoProvider`] backed by RustCrypto primitives.
-
 mod aead;
 mod hash;
 mod hmac;
@@ -24,8 +22,6 @@ use rustls::{
 #[derive(Debug)]
 struct Provider;
 
-/// Adapter bridging `rand_core 0.6` (`OsRng`) to `rand_core 0.10` (`TryRng` / `CryptoRng`)
-/// used by `p256 0.14` and `p384 0.14`.
 struct OsRngAdapter;
 
 impl p256::elliptic_curve::rand_core::TryRng for OsRngAdapter {
@@ -210,7 +206,6 @@ static ALL_CIPHER_SUITES: &[SupportedCipherSuite] = &[
     TLS13_CHACHA20_POLY1305_SHA256,
 ];
 
-/// Returns the pure-Rust `rustls` [`CryptoProvider`] used by `syncthing-core`.
 pub fn crypto_provider() -> CryptoProvider {
     CryptoProvider {
         cipher_suites: ALL_CIPHER_SUITES.to_vec(),

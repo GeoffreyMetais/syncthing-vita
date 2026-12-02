@@ -1,5 +1,3 @@
-//! TLS 1.3 client connections to Syncthing peers.
-
 use std::io;
 use std::net::{SocketAddr, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -15,10 +13,8 @@ use super::{BepTlsStream, BEP_ALPN};
 use crate::cert::DeviceIdentity;
 use crate::device_id::DeviceId;
 
-/// TLS server name sent to peers (Syncthing ignores it; identity is the certificate hash).
 const SYNCTHING_SERVER_NAME: &str = "syncthing";
 
-/// Starts a client configuration that verifies peers with [`SyncthingServerVerifier`].
 fn verified_config_builder(
     expected_device_id: Option<DeviceId>,
 ) -> io::Result<(
@@ -40,7 +36,6 @@ fn verified_config_builder(
     Ok((builder, observed_device_id))
 }
 
-/// Creates a client connection for `config` with the given `alpn` and `server_name`.
 fn new_alpn_connection(
     mut config: ClientConfig,
     alpn: &[u8],
@@ -55,13 +50,10 @@ fn new_alpn_connection(
         .map_err(|e| io::Error::other(format!("TLS init failed: {e}")))
 }
 
-/// Creates a client connection for `config` with the BEP ALPN.
 fn new_bep_connection(config: ClientConfig) -> io::Result<ClientConnection> {
     new_alpn_connection(config, BEP_ALPN, SYNCTHING_SERVER_NAME)
 }
 
-/// Wraps an already-connected `TcpStream` in a client-authenticated TLS 1.3 stream
-/// (`ALPN = "bep/1.0"`). Used for both direct TCP and relayed BEP sessions.
 pub fn wrap_bep_tls_stream(
     identity: &DeviceIdentity,
     tcp: TcpStream,
@@ -71,7 +63,6 @@ pub fn wrap_bep_tls_stream(
     wrap_tls_stream_with_alpn(identity, tcp, BEP_ALPN, expected_device_id, timeout)
 }
 
-/// Wraps an already-connected `TcpStream` in a client-authenticated TLS stream with `alpn`.
 pub fn wrap_tls_stream_with_alpn(
     identity: &DeviceIdentity,
     tcp: TcpStream,
@@ -102,8 +93,6 @@ pub fn wrap_tls_stream_with_alpn(
     ))
 }
 
-/// Opens a client-authenticated TLS 1.3 stream (`ALPN = "bep/1.0"`) to `peer_addr`.
-/// Returns the stream and the slot that receives the peer's `DeviceId` once the handshake ran.
 pub fn open_bep_tls_stream(
     identity: &DeviceIdentity,
     peer_addr: SocketAddr,
@@ -114,7 +103,6 @@ pub fn open_bep_tls_stream(
     wrap_bep_tls_stream(identity, tcp, expected_device_id, timeout)
 }
 
-/// Opens a client-authenticated TLS stream with a custom `alpn` (e.g. `b"bep-relay"`).
 pub fn open_tls_stream_with_alpn(
     identity: &DeviceIdentity,
     peer_addr: SocketAddr,
@@ -126,8 +114,6 @@ pub fn open_tls_stream_with_alpn(
     wrap_tls_stream_with_alpn(identity, tcp, alpn, expected_device_id, timeout)
 }
 
-/// Probes a TCP endpoint with a TLS 1.3 (`bep/1.0` ALPN) handshake and returns its Syncthing `DeviceId`
-/// (SHA-256 of the server's X.509 certificate) if it is a valid Syncthing BEP peer.
 pub fn probe_bep_peer_device_id(peer_addr: SocketAddr, timeout: Duration) -> Option<DeviceId> {
     let mut tcp = TcpStream::connect_timeout(&peer_addr, timeout).ok()?;
     let _ = tcp.set_read_timeout(Some(timeout));

@@ -1,13 +1,3 @@
-//! End-to-end host integration tests for the full connection status lifecycle:
-//!
-//! 1. Offline / pre-connection state before any peer is reachable
-//! 2. Connecting & initial sync (`PeerConnected` -> `SyncActivity::Downloading`)
-//! 3. Connected & synchronized (`SyncCycleCompleted` -> `SyncActivity::Ready`, files synced both ways)
-//! 4. Live incremental sync while staying connected (no spurious disconnect)
-//! 5. Peer disconnection (BEP `Close`) -> clean post-disconnection state (`Offline` / `Idle` / `WaitingForLan`)
-//! 6. Automatic reconnection & sync once the peer returns
-//! 7. Early disconnection mid-initial-sync (before `SyncCycleCompleted`) -> post-disconnection state still resets cleanly
-
 mod common;
 
 use std::fs;
@@ -63,8 +53,6 @@ fn make_peer_storage(root: &Path, vita_id: syncthing_core::DeviceId) -> FsSyncSt
     storage
 }
 
-/// Spawns a real BEP server on `listener` that accepts one connection from `expected_vita`
-/// and runs `accept_and_sync` until `peer_control.request_stop()` is called.
 fn spawn_beps_server(
     listener: TcpListener,
     server_id: DeviceIdentity,
@@ -128,7 +116,6 @@ fn full_connection_lifecycle_sync_disconnect_post_disconnect_and_reconnect() {
     let server_id = peer_identity();
     let peer_storage = make_peer_storage(Path::new(&peer_dir), vita_id.device_id);
 
-    // Bind a local TCP listener for the peer, but do NOT accept yet until we verify initial state.
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let server_addr = listener.local_addr().unwrap();
 
@@ -148,14 +135,12 @@ fn full_connection_lifecycle_sync_disconnect_post_disconnect_and_reconnect() {
     };
     let mut state = AppState::new(vec![share.clone()], vec![peer.clone()], &vita_dir);
 
-    // Phase 1: Pre-connection (Offline / Idle).
     assert!(!state.session_connected);
     assert!(!state.sync_in_progress);
     assert!(!state.connected_peers.is_active());
     assert!(!state.initial_sync.is_active());
     assert_eq!(state.sync_activity(), SyncActivity::Idle);
 
-    // Phase 2 & 3: Start peer server + Vita worker -> connect and sync both ways.
     let peer_ctl_1 = fast_control();
     let server_handle_1 = spawn_beps_server(
         listener,
@@ -189,9 +174,6 @@ fn full_connection_lifecycle_sync_disconnect_post_disconnect_and_reconnect() {
         state.logs
     );
 
-    // Connected & synchronized status assertions.
-    // Because we uploaded `from_vita.txt`, `uploading` stays true until `UPLOAD_DISPLAY_GRACE`
-    // elapses (handled by `UploadActivity` in the main loop).
     let mut uploads = UploadActivity::new();
     let now = Instant::now();
     uploads.update(&mut state, now);
@@ -219,7 +201,6 @@ fn full_connection_lifecycle_sync_disconnect_post_disconnect_and_reconnect() {
         state.logs
     );
 
-    // Phase 4: Live incremental sync while staying stably connected.
     fs::write(peer_share.join("live_update.txt"), b"live delta").unwrap();
     peer_ctl_1.request_rescan();
     assert!(
@@ -238,7 +219,6 @@ fn full_connection_lifecycle_sync_disconnect_post_disconnect_and_reconnect() {
         state.logs
     );
 
-    // Phase 5: Peer disconnects cleanly (BEP `Close`) -> verify post-disconnection state.
     peer_ctl_1.request_stop();
     let (listener, server_events_1) = server_handle_1.join().expect("server 1 join");
     assert!(
@@ -268,7 +248,6 @@ fn full_connection_lifecycle_sync_disconnect_post_disconnect_and_reconnect() {
         state.logs
     );
 
-    // Strict post-disconnection assertions on Vita AppState.
     assert!(!state.session_connected);
     assert!(!state.connected_peers.is_active());
     assert!(!state.initial_sync.is_active());
@@ -287,7 +266,6 @@ fn full_connection_lifecycle_sync_disconnect_post_disconnect_and_reconnect() {
         state.logs
     );
 
-    // Phase 6: Peer comes back online -> Vita reconnects automatically and syncs new file.
     fs::write(peer_share.join("post_reconnect.txt"), b"after reconnect").unwrap();
     let peer_ctl_2 = fast_control();
     let server_handle_2 = spawn_beps_server(
@@ -313,7 +291,6 @@ fn full_connection_lifecycle_sync_disconnect_post_disconnect_and_reconnect() {
     );
     assert_eq!(state.sync_activity(), SyncActivity::Ready);
 
-    // Clean Vita shutdown -> server observes clean BEP `Close` disconnect.
     vita_ctl.request_stop();
     let (_, server_events_2) = server_handle_2.join().expect("server 2 join");
     assert!(
@@ -356,7 +333,6 @@ fn disconnect_during_initial_sync_resets_post_disconnect_state_cleanly() {
         SyncCoordinator::process_worker_messages(state, &repo, &mut opt);
     };
 
-    // Peer connects and starts downloading (still in initial_sync, before SyncCycleCompleted).
     feed(
         &mut state,
         SyncEvent::PeerConnected {
@@ -371,7 +347,6 @@ fn disconnect_during_initial_sync_resets_post_disconnect_state_cleanly() {
     assert_eq!(state.sync_activity(), SyncActivity::Downloading);
     assert_eq!(state.status_line, UiText::ExchangingIndex);
 
-    // Peer disconnects mid-initial-sync -> post-disconnection state must NOT stay stuck on Syncing.
     feed(
         &mut state,
         SyncEvent::SessionEnded {

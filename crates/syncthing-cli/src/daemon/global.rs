@@ -1,6 +1,3 @@
-//! Global Discovery announcements: our direct address (when listening) and the relay we are
-//! reachable through, so that devices outside the LAN can connect to us.
-
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -10,8 +7,6 @@ use super::context::DaemonContext;
 use super::log::log;
 use super::timing::{HTTPS_TIMEOUT, RELAY_POLL};
 
-/// Addresses to announce: `tcp://0.0.0.0:<port>` (the server substitutes the address the
-/// announcement came from) and our relay URIs.
 pub fn announced_addresses(ctx: &DaemonContext) -> Vec<String> {
     let mut addresses = Vec::new();
     if let Some(port) = *ctx.listen_port.lock().unwrap_or_else(|p| p.into_inner()) {
@@ -21,7 +16,6 @@ pub fn announced_addresses(ctx: &DaemonContext) -> Vec<String> {
     addresses
 }
 
-/// Announces to every configured server, again when the server asks or our addresses change.
 pub fn run_global_announcer(ctx: Arc<DaemonContext>) {
     let servers: Vec<HttpsServer> = ctx
         .options
@@ -52,7 +46,6 @@ pub fn run_global_announcer(ctx: Arc<DaemonContext>) {
     }
 }
 
-/// One announcement; returns the delay before the next one.
 fn announce(ctx: &DaemonContext, server: &HttpsServer, addresses: &[String]) -> Duration {
     match announce_on(
         server,

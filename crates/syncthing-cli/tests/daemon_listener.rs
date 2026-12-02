@@ -1,6 +1,3 @@
-//! The daemon's listener: an idle listening socket is not an error, and a connection that
-//! fails its handshake is reported without stopping the listener.
-
 mod common;
 
 use std::net::TcpStream;
@@ -19,7 +16,6 @@ fn idle_listener_logs_no_accept_error() {
     let mut daemon = Cli::new(&home).spawn_daemon(&args);
     daemon.wait_for_log_line("Listening on", Duration::from_secs(10));
 
-    // Nothing connects: the accept loop polls the listener for the whole time.
     std::thread::sleep(Duration::from_millis(1500));
     assert!(
         !daemon.stdout().contains("Accept failed"),
@@ -44,7 +40,6 @@ fn listener_keeps_accepting_after_a_connection_that_is_not_tls() {
     let mut daemon = Cli::new(&home).spawn_daemon(&args);
     daemon.wait_for_log_line("Listening on", Duration::from_secs(10));
 
-    // A plain TCP client that sends garbage and hangs up: the handshake fails.
     {
         use std::io::Write;
         let mut tcp = TcpStream::connect(&listen).expect("connect");
@@ -59,8 +54,6 @@ fn listener_keeps_accepting_after_a_connection_that_is_not_tls() {
     assert!(daemon.wait_for_exit(Duration::from_secs(20)).success());
 }
 
-/// An accept failure other than "no connection yet" is logged, and the listener goes on: the
-/// daemon runs with a file-descriptor limit that the held connections exhaust.
 #[test]
 fn listener_reports_an_accept_failure_and_keeps_listening() {
     isolate_proxy_env();
@@ -68,7 +61,6 @@ fn listener_reports_an_accept_failure_and_keeps_listening() {
     let listen = format!("127.0.0.1:{}", free_port());
     let log_path = home.join("daemon-output.txt");
     let log = std::fs::File::create(&log_path).expect("create output file");
-    // `sh` lowers the descriptor limit of the daemon only.
     let mut child = std::process::Command::new("sh")
         .arg("-c")
         .arg("ulimit -n 24 && exec \"$0\" --home \"$1\" run --listen \"$2\" --exit-after 5 --no-local-discovery --no-global-discovery --no-relays")
@@ -80,7 +72,6 @@ fn listener_reports_an_accept_failure_and_keeps_listening() {
         .spawn()
         .expect("spawn daemon through sh");
 
-    // Connections the daemon cannot accept any more wait in its backlog.
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while !std::fs::read_to_string(&log_path).is_ok_and(|s| s.contains("Listening on")) {
         assert!(

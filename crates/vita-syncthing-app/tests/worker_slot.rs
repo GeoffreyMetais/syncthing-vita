@@ -1,5 +1,3 @@
-//! Worker hand-over: a new background worker never runs while the previous one is still alive.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -9,7 +7,6 @@ use vita_syncthing_app::infrastructure::worker_slot::spawn_after_previous;
 
 const STACK: usize = 256 * 1024;
 
-/// The worker slot is process-wide: tests of this file run one at a time.
 static SERIAL: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {
@@ -48,13 +45,11 @@ fn test_new_worker_starts_only_after_previous_one_ended() {
     )
     .unwrap();
 
-    // The first worker alone outlasts this short wait.
     assert!(!wait_for_worker(Duration::from_millis(20)));
     assert!(wait_for_worker(Duration::from_secs(5)));
     assert!(first_done.load(Ordering::SeqCst));
     assert!(waited.load(Ordering::SeqCst));
     assert!(!overlapped.load(Ordering::SeqCst));
-    // Nothing left to wait for.
     assert!(wait_for_worker(Duration::ZERO));
 }
 
@@ -63,7 +58,6 @@ fn test_wait_hook_runs_only_while_the_previous_worker_is_alive() {
     let _serial = serial();
     assert!(wait_for_worker(Duration::ZERO));
 
-    // The first worker has already ended when the second one is spawned.
     spawn_after_previous("quick", STACK, || {}, || {}).unwrap();
     std::thread::sleep(Duration::from_millis(150));
 
@@ -123,7 +117,6 @@ fn test_wait_for_worker_gives_up_and_keeps_the_worker_for_later() {
         || std::thread::sleep(Duration::from_millis(400)),
     )
     .unwrap();
-    // Too short: the worker is still running, and a later wait still finds it.
     assert!(!wait_for_worker(Duration::from_millis(10)));
     assert!(!wait_for_worker(Duration::ZERO));
     assert!(wait_for_worker(Duration::from_secs(5)));

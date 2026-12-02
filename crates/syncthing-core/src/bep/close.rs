@@ -1,10 +1,7 @@
-//! `Close` message (type 7).
-
 use std::io;
 
 use crate::proto::{encode_bytes_field, WireIter};
 
-/// `Close` message (type 7).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepClose {
     pub reason: String,
