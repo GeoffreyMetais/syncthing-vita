@@ -1,9 +1,3 @@
-//! 2D software vector & anti-aliased TrueType renderer (`960x544` RGBA8888)
-//! Inspired by VitaSend (`gfx.c` & `gfx_icons.c`):
-//! - Anti-aliased rectangles, rounded rectangles, outlines, circles, rings, thick lines, arcs, and polygons
-//! - Embedded Poppins (Regular, Medium, Bold) TrueType fonts rasterized and cached in memory
-//! - Vector icons and authentic colored PlayStation button symbols (`Cross`, `Circle`, `Square`, `Triangle`, `L`, `R`, `START`, `SELECT`, `D-Pad`)
-
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use std::collections::HashMap;
 
@@ -166,7 +160,7 @@ impl Gfx {
         if a >= 255 {
             return c | 0xFF00_0000;
         }
-        let a1 = a + (a >> 7); // 0..256
+        let a1 = a + (a >> 7);
         let ia = 256 - a1;
         let rb = (((c & 0x00FF_00FF) * a1 + (d & 0x00FF_00FF) * ia) >> 8) & 0x00FF_00FF;
         let g = (((c & 0x0000_FF00) * a1 + (d & 0x0000_FF00) * ia) >> 8) & 0x0000_FF00;
@@ -499,8 +493,6 @@ impl Gfx {
         }
     }
 
-    // ============================================================== TrueType Text
-
     fn get_or_rasterize_glyph(&mut self, ch: char, weight: FontWeight, size: i32) -> CachedGlyph {
         let size_px = size.clamp(8, 96) as u16;
         let clean_ch = if (ch as u32) < 0x20 { ' ' } else { ch };
@@ -522,7 +514,6 @@ impl Gfx {
             FontWeight::Bold => &self.font_bold,
         };
 
-        // Match stb_truetype ScaleForMappingEmToPixels metric used in VitaSend
         let units_per_em = font.units_per_em().unwrap_or(1000.0);
         let height_unscaled = font.height_unscaled();
         let px_scale = (size_px as f32) * (height_unscaled / units_per_em);
@@ -663,8 +654,6 @@ impl Gfx {
         cut_str.push_str(dots);
         self.text(x, cy, size, weight, c, align, &cut_str)
     }
-
-    // ============================================================== Vector Icons
 
     pub fn icon(&mut self, icon: Icon, cx: f32, cy: f32, s: f32, c: Color) {
         let t = (s * 0.085).max(1.6);
@@ -851,9 +840,6 @@ impl Gfx {
                 self.circle(cx - 0.26 * s, cy + 0.23 * s, 0.045 * s, c);
             }
             Icon::Vita => {
-                // PS Vita silhouette: a pill-shaped body with fully rounded ends, a wide 16:9
-                // screen, a d-pad of four separate buttons, four face buttons, and two small
-                // analog sticks just below them, on the screen side.
                 let tb = (t * 0.72 + 0.5).max(1.0) as i32;
                 let px = |v: f32| (v + 0.5).floor() as i32;
                 let (bw, bh) = (px(1.0 * s), px(0.52 * s));
@@ -864,12 +850,10 @@ impl Gfx {
                 self.rrect(sx, sy, sw, sh, (0.02 * s) as i32, with_alpha(c, 70));
                 self.rrect_outline(sx, sy, sw, sh, (0.02 * s) as i32, 1, with_alpha(c, 160));
 
-                // Control clusters, mirrored on both sides of the screen.
                 let gap = 0.056 * s;
                 let dot = (0.026 * s).max(0.9);
                 let (lx, rx, ky) = (cx - 0.33 * s, cx + 0.33 * s, cy - 0.06 * s);
                 for (dx, dy) in [(0.0, -gap), (0.0, gap), (-gap, 0.0), (gap, 0.0)] {
-                    // D-pad: four square buttons around an empty centre.
                     let half = dot * 0.95;
                     self.rrect(
                         px(lx + dx - half),
@@ -879,7 +863,6 @@ impl Gfx {
                         1,
                         c,
                     );
-                    // Face buttons: rings when there is room for them, dots otherwise.
                     if s >= 80.0 {
                         self.ring(rx + dx, ky + dy, dot * 1.05, (0.012 * s).max(1.0), c);
                     } else {
@@ -921,7 +904,6 @@ impl Gfx {
                 l(self, 0.28, -0.18, 0.02, -0.12);
             }
             Icon::Lock => {
-                // Shackle (upper half circle and its legs), then the filled body.
                 self.arc(
                     cx,
                     cy - 0.12 * s,
@@ -943,8 +925,6 @@ impl Gfx {
             }
         }
     }
-
-    // ============================================================== PlayStation Button Symbols
 
     fn pad_color(b: PadButton) -> Color {
         match b {

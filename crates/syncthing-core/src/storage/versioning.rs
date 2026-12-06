@@ -1,13 +1,3 @@
-//! `.stversions` file versioning for overwritten and remotely deleted files.
-//!
-//! Supported policies (configured per folder via [`FsSyncStorage::set_folder_versioning`]):
-//! - [`FileVersioning::None`] (default): files are overwritten or removed directly.
-//! - [`FileVersioning::TrashCan`]: moves the previous file into `<folder_root>/.stversions/<rel_path>`,
-//!   optionally pruning entries older than `cleanout_days`.
-//! - [`FileVersioning::Simple`]: archives the previous file as
-//!   `<folder_root>/.stversions/<dir>/<stem>~<YYYYMMDD-HHMMSS>[.<ext>]` and prunes the oldest
-//!   versions beyond `keep`.
-
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -16,28 +6,20 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use super::names::is_internal_name;
 use super::vita_fs::ensure_dir_exists;
 
-/// Directory name at each folder root holding archived file versions.
 pub const STVERSIONS_DIR: &str = ".stversions";
 
-/// Per-folder file versioning policy.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum FileVersioning {
-    /// No versioning: overwritten or deleted files are not archived.
     #[default]
     None,
-    /// Moves overwritten or deleted files to `<folder_root>/.stversions/<rel_path>`.
-    /// `cleanout_days == 0` disables automatic age-based cleanup.
-    TrashCan { cleanout_days: u32 },
-    /// Archives overwritten or deleted files with a `~YYYYMMDD-HHMMSS` timestamp suffix and
-    /// retains at most `keep` versions per file (`keep == 0` keeps all versions).
-    Simple { keep: usize },
+    TrashCan {
+        cleanout_days: u32,
+    },
+    Simple {
+        keep: usize,
+    },
 }
 
-/// Archives `file_path` (which must currently reside under `folder_root` at `rel_path`) according
-/// to `policy` before it is overwritten or deleted.
-///
-/// Does nothing when `policy` is [`FileVersioning::None`] or when `file_path` is not a regular
-/// file (or is itself inside `.stversions`).
 pub fn archive_file(
     folder_root: &Path,
     rel_path: &str,
@@ -47,7 +29,6 @@ pub fn archive_file(
     archive_file_at(folder_root, rel_path, file_path, policy, SystemTime::now())
 }
 
-/// Same as [`archive_file`] with an explicit timestamp (useful for deterministic tests).
 pub fn archive_file_at(
     folder_root: &Path,
     rel_path: &str,
@@ -91,7 +72,6 @@ pub fn archive_file_at(
         FileVersioning::Simple { keep } => {
             let stamped_rel = timestamped_rel_path(&clean_rel, now);
             let mut dest = versions_root.join(&stamped_rel);
-            // Guarantee uniqueness if two archives occur within the same second.
             if dest.exists() {
                 dest = unique_collision_path(&dest);
             }
@@ -107,7 +87,6 @@ pub fn archive_file_at(
     }
 }
 
-/// Formats `<stem>~<YYYYMMDD-HHMMSS>[.<ext>]` under the same relative parent directory.
 pub fn format_versioned_filename(file_name: &str, timestamp: SystemTime) -> String {
     let stamp = format_utc_timestamp(timestamp);
     match split_stem_ext(file_name) {
@@ -116,7 +95,6 @@ pub fn format_versioned_filename(file_name: &str, timestamp: SystemTime) -> Stri
     }
 }
 
-/// Removes archived versions in `versions_root` whose modification time is older than `cutoff`.
 pub fn prune_older_than(versions_root: &Path, cutoff: SystemTime) -> io::Result<usize> {
     if !versions_root.is_dir() {
         return Ok(0);
@@ -139,7 +117,6 @@ fn prune_older_than_recursive(
         };
         if meta.is_dir() {
             prune_older_than_recursive(&path, cutoff, removed)?;
-            // Clean up now-empty directories inside `.stversions`.
             if fs::read_dir(&path)
                 .map(|mut it| it.next().is_none())
                 .unwrap_or(false)
@@ -188,7 +165,6 @@ fn prune_simple_versions(versions_root: &Path, clean_rel: &Path, keep: usize) ->
     if matches.len() <= keep {
         return Ok(());
     }
-    // Filenames contain `~YYYYMMDD-HHMMSS`, so lexicographic ascending order puts oldest first.
     matches.sort_by(|a, b| a.0.cmp(&b.0));
     let to_remove = matches.len() - keep;
     for (_, path) in matches.into_iter().take(to_remove) {
@@ -213,7 +189,6 @@ fn matches_versioned_name(name: &str, prefix: &str, suffix: Option<&str>) -> boo
             rest
         }
     };
-    // Match `YYYYMMDD-HHMMSS` (15 chars) or `YYYYMMDD-HHMMSS-<n>` collision suffix.
     let core = stamp_part.get(..15).unwrap_or("");
     let bytes = core.as_bytes();
     bytes.len() == 15
@@ -283,7 +258,6 @@ fn move_or_copy_replace(src: &Path, dest: &Path) -> io::Result<()> {
     fs::remove_file(src)
 }
 
-/// Formats `SystemTime` as UTC `YYYYMMDD-HHMMSS` using Howard Hinnant's civil-from-days algorithm.
 fn format_utc_timestamp(ts: SystemTime) -> String {
     let secs = ts
         .duration_since(UNIX_EPOCH)

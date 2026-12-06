@@ -1,5 +1,3 @@
-//! `SyncSupervisor`: life cycle of the sync worker, without any linked device (no network).
-
 mod common;
 
 use syncthing_core::DeviceIdentity;
@@ -44,7 +42,6 @@ fn test_configuration_change_applies_once_dialogs_are_closed() {
     state.session_connected = true;
     state.pending_reverts.push("saves".to_owned());
 
-    // A dialog is still open: the change waits, and so do the revert requests.
     state.modal = ModalDialog::ConfirmQuit;
     assert!(!sync.tick(&mut state, &repo));
     assert!(state.config_dirty);

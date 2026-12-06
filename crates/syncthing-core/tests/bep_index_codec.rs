@@ -1,6 +1,3 @@
-//! `Index` / `IndexUpdate` codec: every file and block field survives an encode / decode
-//! cycle, and the encoded file fields use the BEP field numbers.
-
 use syncthing_core::proto::{decode_varint, WireIter};
 use syncthing_core::{BepBlockInfo, BepFileInfo, BepIndex, BepVersionCounter};
 
@@ -37,7 +34,6 @@ fn index_of(files: Vec<BepFileInfo>) -> BepIndex {
     }
 }
 
-/// Returns the bytes of the `n`-th top-level field 2 (a file entry) of an encoded `Index`.
 fn file_entry(encoded: &[u8]) -> &[u8] {
     WireIter::new(encoded)
         .map(Result::unwrap)
@@ -102,15 +98,12 @@ fn index_roundtrip_keeps_sequence_deleted_invalid_and_block_offsets() {
 fn index_file_entry_uses_bep_field_numbers() {
     let encoded = index_of(vec![file("a")]).encode();
 
-    // Folder is field 1 (length-delimited), each file is field 2.
     assert_eq!(
         &encoded[..8],
         &[0x0A, 0x06, b'p', b'h', b'o', b't', b'o', b's']
     );
     let entry = file_entry(&encoded);
     let fields: Vec<u32> = WireIter::new(entry).map(|item| item.unwrap().0).collect();
-    // name(1), size(3), permissions(4), modified(5), no_permissions(8), versions(9),
-    // sequence(10), modified_by(12), block_size(13), blocks(16). Field 2 is only for dirs.
     assert_eq!(fields, vec![1, 3, 4, 5, 8, 9, 10, 12, 13, 16]);
 }
 
@@ -159,8 +152,8 @@ fn index_decode_skips_unknown_fields_and_wrong_wire_types() {
     use syncthing_core::proto::{encode_bytes_field, encode_varint_field};
     let mut file_bytes = Vec::new();
     encode_bytes_field(&mut file_bytes, 1, b"x");
-    encode_varint_field(&mut file_bytes, 99, 5); // unknown field
-    encode_varint_field(&mut file_bytes, 1, 9); // name with the wrong wire type
+    encode_varint_field(&mut file_bytes, 99, 5);
+    encode_varint_field(&mut file_bytes, 1, 9);
     let mut index = Vec::new();
     encode_bytes_field(&mut index, 1, b"f");
     encode_bytes_field(&mut index, 2, &file_bytes);

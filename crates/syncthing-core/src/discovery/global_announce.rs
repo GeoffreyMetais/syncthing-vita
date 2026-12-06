@@ -1,10 +1,3 @@
-//! Syncthing Global Discovery v2 announcements: tells the discovery servers at which
-//! addresses (`tcp://`, `relay://`) this device can be reached from the Internet.
-//!
-//! The server identifies us by the certificate we present (mutual TLS); the body only lists
-//! addresses. An unspecified IP (`tcp://0.0.0.0:22000`) is replaced by the server with the
-//! address the announcement came from.
-
 use std::io;
 use std::time::Duration;
 
@@ -12,7 +5,6 @@ use super::http::https_request;
 use crate::cert::DeviceIdentity;
 use crate::tls::https::{HttpsClient, HttpsServer};
 
-/// Public Syncthing Global Discovery v2 announce servers (IPv4, IPv6), certificate pinned.
 pub const DEFAULT_ANNOUNCE_SERVERS: [&str; 2] = [
     concat!(
         "https://discovery-announce-v4.syncthing.net/v2/?nolookup&id=",
@@ -24,21 +16,15 @@ pub const DEFAULT_ANNOUNCE_SERVERS: [&str; 2] = [
     ),
 ];
 
-/// Re-announcement interval when the server does not say (`Reannounce-After`).
 pub const DEFAULT_REANNOUNCE_INTERVAL: Duration = Duration::from_secs(30 * 60);
-/// Retry delay after a failed announcement when the server does not say (`Retry-After`).
 pub const DEFAULT_ANNOUNCE_RETRY: Duration = Duration::from_secs(5 * 60);
 
-/// Outcome of an announcement: when to announce again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AnnounceOutcome {
-    /// Accepted; announce again after this delay.
     Accepted { reannounce_after: Duration },
-    /// Refused with this HTTP status (e.g. `429`); retry after this delay.
     Refused { status: u16, retry_after: Duration },
 }
 
-/// JSON body of an announcement.
 pub fn encode_announcement(addresses: &[String]) -> String {
     let items: Vec<String> = addresses
         .iter()
@@ -51,9 +37,6 @@ fn seconds_header(value: Option<&str>) -> Option<Duration> {
     value?.trim().parse::<u64>().ok().map(Duration::from_secs)
 }
 
-/// Announces `addresses` for `identity` on `server` (through `client`). A proxy that
-/// re-terminates TLS cannot forward our certificate: the server then refuses it. Network and TLS failures are errors; an
-/// HTTP refusal is an [`AnnounceOutcome::Refused`].
 pub fn announce_on(
     server: &HttpsServer,
     client: &HttpsClient,

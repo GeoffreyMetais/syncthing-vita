@@ -1,6 +1,3 @@
-//! Session join of a relayed connection (`relay::client::join_relay_session`) against a fake
-//! relay in session mode (plain TCP): only `Response(0, ...)` opens the tunnel.
-
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener};
 use std::thread::{self, JoinHandle};
@@ -13,7 +10,6 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 const RELAY_MAGIC: u32 = 0x9E79_BC40;
 const TYPE_RESPONSE: i32 = 4;
 
-/// One complete relay frame: header, then `payload`.
 fn frame(msg_type: i32, payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(12 + payload.len());
     out.extend_from_slice(&RELAY_MAGIC.to_be_bytes());
@@ -23,7 +19,6 @@ fn frame(msg_type: i32, payload: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A `Response` frame: code, then the message as an XDR opaque (padded).
 fn response(code: i32, message: &str) -> Vec<u8> {
     let mut payload = code.to_be_bytes().to_vec();
     payload.extend_from_slice(&(message.len() as u32).to_be_bytes());
@@ -34,8 +29,6 @@ fn response(code: i32, message: &str) -> Vec<u8> {
     frame(TYPE_RESPONSE, &payload)
 }
 
-/// A fake relay session endpoint: reads the `JoinSessionRequest`, answers `reply`, and returns
-/// the request it received.
 fn spawn_session_relay(reply: Vec<u8>) -> (SocketAddr, JoinHandle<Vec<u8>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind relay");
     let addr = listener.local_addr().expect("address");
@@ -70,7 +63,6 @@ fn a_successful_join_opens_the_tunnel_and_sends_the_session_key() {
     let tunnel = join_relay_session(addr, &invitation(addr.port()), TIMEOUT);
     let request = relay.join().expect("relay");
     assert!(tunnel.is_ok(), "{:?}", tunnel.err());
-    // Type 3 (JoinSessionRequest), then the key 1, 2, 3, 4 as an XDR opaque.
     assert_eq!(&request[4..8], &3i32.to_be_bytes());
     assert_eq!(&request[12..], &[0, 0, 0, 4, 1, 2, 3, 4]);
 }

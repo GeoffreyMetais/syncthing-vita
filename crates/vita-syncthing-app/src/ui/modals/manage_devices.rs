@@ -1,5 +1,3 @@
-//! Modal Dialog: Add or remove Syncthing devices for a share (`shares[share_idx]`).
-
 use crate::domain::interaction::{HitMap, PadKey, UiAction};
 use crate::domain::{AppState, ShareMode, VISIBLE_DEVICES};
 use crate::ui::gfx::{Align, FontWeight, Gfx, Icon, PadButton};
@@ -12,10 +10,8 @@ use crate::ui::widgets::{
     MODAL_HEADER_TEXT_DX, MODAL_PAD_X,
 };
 
-/// Height of the touch target of a device row.
 const DEVICE_ROW_H: i32 = 46;
 
-/// Modal Dialog 2: Add or remove Syncthing devices for a share (`shares[share_idx]`).
 pub fn render_manage_devices_modal(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -41,8 +37,6 @@ pub fn render_manage_devices_modal(
         .unwrap_or(&[]);
 
     let lx = dx + MODAL_PAD_X;
-    // Header right: the share's access mode; touching it (or `L`) cycles ReadWrite -> ReadOnly -> SendOnly.
-    // A read-only share can also revert its local changes (`START`, confirmed first).
     let mode = state
         .shares
         .get(share_idx)
@@ -127,7 +121,6 @@ pub fn render_manage_devices_modal(
         for (i, dev) in state.devices.iter().take(VISIBLE_DEVICES).enumerate() {
             let ry = dy + 92 + (i as i32) * 52;
             let cy = ry + 23;
-            // Touching a device links / unlinks it.
             declare_touch(hits, dx, ry, w, DEVICE_ROW_H, UiAction::ModalRow(i));
             let is_sel = i == selected_dev_idx;
             let is_checked = shared_list.iter().any(|id| id.matches_peer(&dev.device_id));
@@ -193,7 +186,6 @@ pub fn render_manage_devices_modal(
         }
     }
 
-    // Bottom modal action buttons
     let pause_lbl = if state.shares.get(share_idx).is_some_and(|sh| sh.enabled) {
         s.action_pause
     } else {
@@ -211,8 +203,6 @@ pub fn render_manage_devices_modal(
     let bx_add = bx_close - 10 - w_add;
     let w_scan = action_width(gfx, PadButton::R, s.action_scan_qr);
     let bx_scan = bx_add - 10 - w_scan;
-    // With very long labels the row has no room for `Scan QR`: it stays available with `R`
-    // and in the hint bar instead of covering the `Pause` button.
     if bx_scan >= lx + w_pause + 10 {
         draw_press_button(
             gfx,
@@ -243,7 +233,6 @@ pub fn render_manage_devices_modal(
         close_lbl,
     );
 
-    // No device to tick yet: `Triangle` scans the LAN (while no sync is running).
     let empty_hints = [
         (PadButton::Triangle, None, s.hint_scan_lan),
         (PadButton::R, None, s.hint_scan_qr),

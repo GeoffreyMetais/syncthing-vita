@@ -1,5 +1,3 @@
-//! BEP/1.0 wire codecs: `Hello`, `ClusterConfig`, LZ4 frames.
-
 use syncthing_core::{decompress_bep_lz4, BepClusterConfig, BepHello, BEP_DEFAULT_NUM_CONNECTIONS};
 
 #[test]
@@ -38,20 +36,16 @@ fn test_lz4_decompression() {
 
 #[test]
 fn test_lz4_output_is_bounded_by_announced_size() {
-    // 16 bytes announced, but the match length extension expands to about 1 MiB.
     let mut bomb = vec![0, 0, 0, 16, 0x1F, b'A', 1, 0];
     bomb.extend(std::iter::repeat_n(255u8, 4000));
     bomb.push(0);
     assert!(decompress_bep_lz4(&bomb).is_err());
 
-    // Literals longer than the announced size are rejected too.
     let mut literals = vec![0, 0, 0, 2, 0x40];
     literals.extend_from_slice(b"VITA");
     assert!(decompress_bep_lz4(&literals).is_err());
 }
 
-/// A symlink entry (BEP type 4 or deprecated 2/3) decodes with `symlink_target` set (not a regular
-/// file or directory), while unknown `FileInfoType` values decode as `invalid`.
 #[test]
 fn test_symlink_entries_are_decoded_as_symlinks() {
     use syncthing_core::proto::{encode_bytes_field, encode_varint_field};
@@ -78,8 +72,6 @@ fn test_symlink_entries_are_decoded_as_symlinks() {
     assert!(entry(5, None).invalid);
 }
 
-/// The announced `block_size` (field 13) is the size of the file's blocks, not always 128 KiB:
-/// a file pulled from a peer keeps the (larger) blocks that peer chose.
 #[test]
 fn test_announced_block_size_follows_the_blocks() {
     use syncthing_core::proto::{decode_varint, WireIter};

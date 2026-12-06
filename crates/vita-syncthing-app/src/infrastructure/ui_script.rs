@@ -1,21 +1,13 @@
-//! Opt-in (`--features ui-script`) scripted input replay for emulator smoke tests.
-//! Reads `ux0:data/syncthing/ui_script.txt`: one step per line —
-//! `wait <frames>`, `press <BUTTON>`, `hold <BUTTON> <frames>` (pressed, then held down),
-//! `tap <x> <y>`, `drag <x> <y0> <y1> <frames>` (finger moved from `y0` to `y1`, then lifted),
-//! `ime <text>` (submits text to the IME), `shot <name>` (dumps the next presented frame to `ux0:data/syncthing/shots/<name>.rgba`).
-
 use std::sync::Mutex;
 
 use crate::infrastructure::input::*;
 
 static PENDING_SHOT: Mutex<Option<String>> = Mutex::new(None);
 
-/// True if a `shot` step is waiting for the next presented frame (forces a redraw).
 pub fn shot_pending() -> bool {
     PENDING_SHOT.lock().map(|p| p.is_some()).unwrap_or(false)
 }
 
-/// Writes `pixels` (960x544 RGBA8888) to disk if a `shot` step requested it.
 pub fn dump_if_requested(pixels: &[u32]) {
     let Some(name) = PENDING_SHOT.lock().ok().and_then(|mut p| p.take()) else {
         return;
@@ -27,7 +19,6 @@ pub fn dump_if_requested(pixels: &[u32]) {
 
 const SCRIPT_PATH: &str = "ux0:data/syncthing/ui_script.txt";
 
-/// Scripted finger movement in progress (`drag` step).
 struct ScriptDrag {
     x: usize,
     y0: i32,
@@ -40,7 +31,6 @@ pub struct UiScript {
     steps: Vec<String>,
     pos: usize,
     wait: u32,
-    /// Button held down, and for how many more frames (`hold` step).
     hold: Option<(u32, u32)>,
     drag: Option<ScriptDrag>,
 }
@@ -62,7 +52,6 @@ impl UiScript {
         }
     }
 
-    /// Injects the next scripted step into `frame` (one step per frame).
     pub fn apply(&mut self, frame: &mut InputFrame) {
         if let Some((button, left)) = self.hold {
             frame.held |= button;
@@ -73,7 +62,6 @@ impl UiScript {
         if let Some(drag) = self.drag.as_mut() {
             frame.any_activity = true;
             if drag.frame > drag.frames {
-                // Finger lifted.
                 self.drag = None;
                 return;
             }

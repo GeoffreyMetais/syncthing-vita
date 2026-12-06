@@ -1,5 +1,3 @@
-//! `DownloadProgress` message (type 5): notifies peers about blocks available in temporary files.
-
 use std::io;
 
 use super::index::decode_version_counters;
@@ -8,20 +6,14 @@ use crate::proto::{
     decode_varint, encode_bytes_field, encode_varint, encode_varint_field, WireIter,
 };
 
-/// Update kind in a [`BepFileDownloadProgressUpdate`].
-///
-/// Matches BEP v1 `FileDownloadProgressUpdateType`: `APPEND = 0`, `FORGET = 1`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum DownloadProgressUpdateType {
-    /// Advertises newly downloaded block indexes for the file's temporary copy.
     #[default]
     Update = 0,
-    /// Retracts previously advertised temporary blocks (file transfer completed or failed).
     Forget = 1,
 }
 
 impl DownloadProgressUpdateType {
-    /// Decodes a wire varint into [`DownloadProgressUpdateType`].
     pub fn from_wire(v: u64) -> Self {
         match v {
             1 => Self::Forget,
@@ -30,7 +22,6 @@ impl DownloadProgressUpdateType {
     }
 }
 
-/// Per-file block progress update inside a [`BepDownloadProgress`] message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepFileDownloadProgressUpdate {
     pub update_type: DownloadProgressUpdateType,
@@ -40,7 +31,6 @@ pub struct BepFileDownloadProgressUpdate {
     pub block_size: i32,
 }
 
-/// `DownloadProgress` message (type 5).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepDownloadProgress {
     pub folder: String,
@@ -48,7 +38,6 @@ pub struct BepDownloadProgress {
 }
 
 impl BepDownloadProgress {
-    /// Encodes this `DownloadProgress` message into Protobuf wire format.
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         if !self.folder.is_empty() {
@@ -73,7 +62,6 @@ impl BepDownloadProgress {
                 encode_bytes_field(&mut ubuf, 3, &vec_buf);
             }
             if !u.block_indexes.is_empty() {
-                // Proto3 packed repeated int32 (wire type 2)
                 let mut packed = Vec::with_capacity(u.block_indexes.len() * 2);
                 for &idx in &u.block_indexes {
                     encode_varint(idx as i64 as u64, &mut packed);
@@ -88,7 +76,6 @@ impl BepDownloadProgress {
         buf
     }
 
-    /// Decodes a `DownloadProgress` message from Protobuf wire format.
     pub fn decode(payload: &[u8]) -> io::Result<Self> {
         let mut folder = String::new();
         let mut updates = Vec::new();
@@ -126,12 +113,10 @@ impl BepDownloadProgress {
                     version.extend(decode_version_counters(data)?);
                 }
                 (4, 0) => {
-                    // Unpacked repeated int32
                     let (v, _) = decode_varint(data)?;
                     block_indexes.push(v as i32);
                 }
                 (4, 2) => {
-                    // Packed repeated int32
                     let mut rest = data;
                     while !rest.is_empty() {
                         let (v, used) = decode_varint(rest)?;

@@ -1,5 +1,3 @@
-//! `config`: shows the configuration and changes general options.
-
 use std::io;
 use std::path::Path;
 

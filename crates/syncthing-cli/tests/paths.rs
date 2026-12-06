@@ -1,7 +1,3 @@
-//! Home directory resolution: `--home`, then `$SYNCTHING_CLI_HOME`, then the platform default
-//! (`$XDG_CONFIG_HOME` or `$HOME/.config`). Tests that change environment variables run in
-//! this binary only, one at a time.
-
 mod common;
 
 use std::ffi::OsString;
@@ -15,8 +11,6 @@ use common::temp_home;
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
-/// Holds the environment lock and sets the three variables read by `paths`
-/// (`None` removes one). The previous values are restored on drop.
 struct Env {
     _guard: MutexGuard<'static, ()>,
     saved: Vec<(&'static str, Option<OsString>)>,
@@ -32,7 +26,6 @@ fn set_env(values: [Option<&str>; 3]) -> Env {
         .collect();
     for (name, value) in VARS.iter().zip(values) {
         match value {
-            // The lock above serializes the environment changes of this test binary.
             Some(v) => std::env::set_var(name, v),
             None => std::env::remove_var(name),
         }

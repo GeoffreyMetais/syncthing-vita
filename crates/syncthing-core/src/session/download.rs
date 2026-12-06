@@ -1,6 +1,3 @@
-//! Download side: pulls a peer's newer files block by block (128 KiB delta sync with streaming
-//! disk writes) over the primary connection, while still answering the peer's own requests.
-
 use std::fs::File;
 use std::io;
 use std::time::Duration;
@@ -20,18 +17,12 @@ use crate::bep::{
 use crate::storage::download::write_block_at;
 use crate::tls::BepTlsStream;
 
-/// Generous per-response timeout: servers on NAS / Docker hosts may take several seconds
-/// to read a block from spinning disks before answering.
 const BLOCK_RESPONSE_TIMEOUT: Duration = Duration::from_secs(20);
-/// Number of downloaded blocks between periodic `DownloadProgress` updates.
 const DOWNLOAD_PROGRESS_BLOCK_INTERVAL: usize = 8;
 
-/// Outcome of bringing a folder up to date from the peer's index.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DownloadOutcome {
-    /// Download pass finished (local file errors, if any, were skipped and marked incomplete).
     Completed,
-    /// The peer sent a BEP `Close` frame with this reason while a block response was awaited.
     ClosedByPeer(String),
 }
 
@@ -53,9 +44,6 @@ enum FileDownload {
     ClosedByPeer(String),
 }
 
-/// Brings `folder_id` up to date with the peer's `files`.
-/// Directories, deletions and identical content are handled locally (version-vector plan);
-/// only files with a newer remote version are downloaded.
 pub fn download_folder(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -96,8 +84,6 @@ fn apply_pull_plan(
     let plan = match planned {
         Ok(p) => p,
         Err(e) => {
-            // Local folder problem (missing / unreadable root): skip this folder only, the
-            // session and the other folders keep running.
             ctx.emit(SyncEvent::FolderUnavailable {
                 folder: folder_id.to_owned(),
                 error: e.to_string(),
@@ -122,8 +108,6 @@ fn apply_pull_plan(
             });
         }
     }
-    // Completed files are recorded in the database as they come, saved at intervals; whatever
-    // ends the downloads (success, protocol error, stop request), the rest is saved here.
     let mut skipped = false;
     let mut outcome: io::Result<DownloadOutcome> = Ok(DownloadOutcome::Completed);
     for file in &plan.downloads {
@@ -147,8 +131,6 @@ fn apply_pull_plan(
     outcome
 }
 
-/// Downloads the outdated blocks of one file into a temp file and commits it.
-/// Local filesystem errors only skip this file (`FileDownload::Skipped`); protocol errors are returned.
 fn download_file(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -162,8 +144,6 @@ fn download_file(
         .map_or(BEP_BLOCK_SIZE as i32, |b| b.size.max(0))
         .max(BEP_BLOCK_SIZE as i32);
 
-    // The local content is only worth copying when some of its blocks are kept; if all aligned
-    // blocks differ, also look for shifted blocks in the existing local file via rolling weak_hash.
     let prepared = storage
         .find_outdated_blocks(folder_id, file)
         .and_then(|outdated| {
@@ -174,8 +154,6 @@ fn download_file(
                 std::collections::HashMap::new()
             };
             if !shifted_sources.is_empty() {
-                // Only keep aligned matches in-place if some aligned blocks matched; otherwise
-                // start from an empty temp file and copy shifted blocks from the untouched source.
                 reuse_local = outdated.len() < file.blocks.len();
             }
             storage.prepare_download_seeded(folder_id, &file.name, reuse_local)?;
@@ -207,8 +185,6 @@ fn download_file(
     let mut progress_sent = false;
     let mut pending_indexes: Vec<i32> = Vec::with_capacity(DOWNLOAD_PROGRESS_BLOCK_INTERVAL);
 
-    // Fetches every outdated block: `FetchAll::Skipped` if the file must be skipped, or
-    // `FetchAll::ClosedByPeer` if the peer sent `Close`.
     let mut fetch_all = || -> io::Result<FetchAll> {
         let (mut blocks, mut bytes) = (0usize, 0usize);
         for block in &outdated_blocks {
@@ -253,7 +229,6 @@ fn download_file(
         Ok(FetchAll::Counts(blocks, bytes))
     };
     let fetched = fetch_all();
-    // The temp file must be closed before it is removed or renamed into place.
     drop(tmp);
     let (file_blocks, file_bytes) = match fetched {
         Ok(FetchAll::Counts(b, bytes)) => (b, bytes),
@@ -360,9 +335,6 @@ fn send_download_progress(
     };
 }
 
-/// Requests one block and waits for its `Response`, serving peer `Request`s and answering
-/// `Ping`s meanwhile. Returns the stored length, `BlockFetch::Skipped` if the file must be
-/// skipped, or `BlockFetch::ClosedByPeer` if the peer sent `Close`.
 fn fetch_block(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -400,8 +372,6 @@ fn fetch_block(
                     .unwrap_or_default();
                 return Ok(BlockFetch::ClosedByPeer(reason));
             }
-            // Index changes or a new `ClusterConfig` cannot be applied in the middle of a file:
-            // keep them for the session loop instead of losing them.
             BepMessageType::Index | BepMessageType::IndexUpdate | BepMessageType::ClusterConfig => {
                 ctx.defer_message(mtype, payload)
             }
@@ -423,7 +393,6 @@ fn fetch_block(
             ),
         ));
     }
-    // A hash that is not a SHA-256 cannot be verified: the block is refused, never trusted.
     if block.hash.len() != BEP_BLOCK_HASH_LEN
         || Sha256::digest(&resp.data).as_slice() != block.hash.as_slice()
     {
@@ -435,8 +404,6 @@ fn fetch_block(
     let offset = block.offset.max(0) as u64;
     let total_size = file.size.max(0) as u64;
     if let Err(e) = write_block_at(tmp, offset, &resp.data) {
-        // Local filesystem error (invalid name on exFAT, path clash, ...):
-        // skip this file but keep the BEP session alive.
         emit_file_error(ctx, folder_id, file, &e);
         return Ok(BlockFetch::Skipped);
     }
@@ -453,9 +420,6 @@ fn fetch_block(
     Ok(BlockFetch::Data(len))
 }
 
-/// Scans the existing local file in one streaming pass for any full-size outdated blocks that
-/// carry a non-zero `weak_hash`. Also checks tail-sized blocks with [`find_shifted_block`] if
-/// needed. Returns `sha256 -> local_byte_offset`.
 fn find_shifted_sources(
     storage: &crate::storage::FsSyncStorage,
     folder_id: &str,
@@ -510,17 +474,13 @@ fn find_shifted_sources(
             continue;
         }
         if let Ok(Some(data)) = find_shifted_block(&mut local_file, bsize, b.weak_hash, &b.hash) {
-            // Confirm where the tail block sits or simply verify it exists; for tail blocks we
-            // search again only when needed, or check the end of file first.
             let _ = data;
-            // Record the exact offset by scanning `small_blocks` with `find_shifted_blocks_in_file`.
             let mut single = HashMap::with_capacity(1);
             single.insert(b.weak_hash, vec![b.hash.clone()]);
             if let Ok(map) = find_shifted_blocks_in_file(&mut local_file, bsize, &single) {
                 found.extend(map);
             }
         } else {
-            // Also check exact tail of local file if `find_shifted_block` found nothing.
             let _ = local_file.seek(SeekFrom::End(-(bsize as i64)));
             let mut tail = vec![0u8; bsize];
             if local_file.read_exact(&mut tail).is_ok()
@@ -534,8 +494,6 @@ fn find_shifted_sources(
     found
 }
 
-/// Copies matched shifted blocks from the original local file into `tmp`, returning only the
-/// blocks that still need to be requested over the network.
 fn apply_shifted_blocks(
     storage: &crate::storage::FsSyncStorage,
     folder_id: &str,

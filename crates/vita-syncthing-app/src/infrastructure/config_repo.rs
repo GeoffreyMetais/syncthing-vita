@@ -1,6 +1,3 @@
-//! Persistence and filesystem repository (`devices.cfg`, `shares.cfg`, `ignored_folders.cfg`,
-//! `theme.cfg`, `language.cfg`, `syncthing.log`, and `ux0:` directory browsing).
-
 use std::collections::VecDeque;
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -16,10 +13,8 @@ use crate::domain::{
     NEW_SHARE_TEMPLATES,
 };
 
-/// Prefix of every line of `syncthing.log`.
 const LOG_LINE_PREFIX: &str = "[VITA-SYNCTHING] ";
 
-/// Repository managing configuration persistence and local filesystem queries on `ux0:`.
 #[derive(Debug, Clone)]
 pub struct ConfigRepository {
     base_data_dir: String,
@@ -46,9 +41,6 @@ impl ConfigRepository {
         "/tmp/syncthing-vita"
     }
 
-    /// Default directory of a share: `<base_data_dir>/sync/<folder_id>`. Folder IDs come from
-    /// remote peers, so only `A-Z a-z 0-9 - _` are kept: an ID such as `../..` can never point
-    /// the share outside the `sync` directory.
     pub fn default_share_dir(&self, folder_id: &str) -> String {
         let clean: String = folder_id
             .chars()
@@ -62,29 +54,21 @@ impl ConfigRepository {
         format!("{}/syncthing.log", self.base_data_dir)
     }
 
-    /// Previous log file, kept when `syncthing.log` is rotated.
     fn rotated_log_path(&self) -> String {
         format!("{}/syncthing.log.1", self.base_data_dir)
     }
 
-    /// Returns `true` if `path` must never be a share's folder: the app's data directory
-    /// (identity seed, `.cfg` files) or a folder containing it (`ux0:`, `ux0:data`). A peer of
-    /// such a share could read the device's private key or rewrite the configuration.
-    /// Folders inside the data directory (`sync/<id>`, `shared`) hold none of that.
     pub fn is_protected_share_path(&self, path: &str) -> bool {
         let base = path_components(&self.base_data_dir);
         let target = path_components(path);
         target.len() <= base.len() && base.iter().zip(&target).all(|(a, b)| a == b)
     }
 
-    /// Appends a diagnostic log line to stdout and `<base_data_dir>/syncthing.log`. Above
-    /// `LOG_MAX_BYTES` the file becomes `syncthing.log.1` and a new one is started.
     pub fn write_log(&self, msg: &str) {
         println!("{LOG_LINE_PREFIX}{msg}");
         let log_path = self.log_path();
         let open = || OpenOptions::new().create(true).append(true).open(&log_path);
         let file = open().or_else(|_| {
-            // First line of a fresh installation: the data directory does not exist yet.
             let _ = fs::create_dir_all(&self.base_data_dir);
             open()
         });
@@ -101,14 +85,11 @@ impl ConfigRepository {
         }
     }
 
-    /// Reads the last `max_lines` lines of the log (`syncthing.log.1` then `syncthing.log`, oldest first,
-    /// without their prefix). The file is streamed: only `max_lines` lines are held at once.
     pub fn read_log_history(&self, max_lines: usize) -> Vec<String> {
         let mut tail = VecDeque::with_capacity(max_lines.min(256));
         if max_lines == 0 {
             return Vec::new();
         }
-        // The rotated file holds the older lines.
         for path in [self.rotated_log_path(), self.log_path()] {
             let Ok(file) = fs::File::open(&path) else {
                 continue;
@@ -125,18 +106,14 @@ impl ConfigRepository {
         tail.into()
     }
 
-    /// Ensures a directory path exists on disk.
     pub fn ensure_dir(&self, path: &str) {
         let _ = fs::create_dir_all(path);
     }
 
-    /// Path of a `.cfg` file in the data directory.
     fn cfg_path(&self, name: &str) -> String {
         format!("{}/{}", self.base_data_dir, name)
     }
 
-    /// Loads a `.cfg` file as rows of unescaped `|`-separated fields (a missing or unreadable
-    /// file yields no rows).
     fn load_rows(&self, name: &str) -> Vec<Vec<String>> {
         let Ok(content) = read_recovering(&self.cfg_path(name)) else {
             return Vec::new();
@@ -147,8 +124,6 @@ impl ConfigRepository {
             .collect()
     }
 
-    /// Saves rows of fields to a `.cfg` file, one `|`-separated escaped row per line, through
-    /// the atomic temp-file replacement.
     fn save_rows(&self, name: &str, rows: &[Vec<String>]) {
         let _ = fs::create_dir_all(&self.base_data_dir);
         let mut out = String::new();
@@ -164,7 +139,6 @@ impl ConfigRepository {
         write_replacing(&self.cfg_path(name), &out);
     }
 
-    /// Loads known remote devices from `<base_data_dir>/devices.cfg`.
     pub fn load_devices(&self) -> Vec<KnownDevice> {
         self.load_rows("devices.cfg")
             .into_iter()
@@ -181,7 +155,6 @@ impl ConfigRepository {
             .collect()
     }
 
-    /// Saves known remote devices to `<base_data_dir>/devices.cfg`.
     pub fn save_devices(&self, devices: &[KnownDevice]) {
         let rows: Vec<Vec<String>> = devices
             .iter()
@@ -190,7 +163,6 @@ impl ConfigRepository {
         self.save_rows("devices.cfg", &rows);
     }
 
-    /// Loads shared folder configuration from `<base_data_dir>/shares.cfg`.
     pub fn load_shares(&self) -> Vec<ShareConfigEntry> {
         let mut entries = Vec::new();
         let mut needs_save = false;
@@ -235,7 +207,6 @@ impl ConfigRepository {
         entries
     }
 
-    /// Saves shared folder configuration to `<base_data_dir>/shares.cfg`.
     pub fn save_shares(&self, shares: &[ShareConfigEntry]) {
         let rows: Vec<Vec<String>> = shares
             .iter()
@@ -254,7 +225,6 @@ impl ConfigRepository {
         self.save_rows("shares.cfg", &rows);
     }
 
-    /// Loads declined folder offers from `<base_data_dir>/ignored_folders.cfg`.
     pub fn load_ignored_folders(&self) -> Vec<IgnoredFolder> {
         self.load_rows("ignored_folders.cfg")
             .into_iter()
@@ -270,7 +240,6 @@ impl ConfigRepository {
             .collect()
     }
 
-    /// Saves declined folder offers to `<base_data_dir>/ignored_folders.cfg`.
     pub fn save_ignored_folders(&self, ignored: &[IgnoredFolder]) {
         let rows: Vec<Vec<String>> = ignored
             .iter()
@@ -279,7 +248,6 @@ impl ConfigRepository {
         self.save_rows("ignored_folders.cfg", &rows);
     }
 
-    /// Loads declined incoming devices from `<base_data_dir>/ignored_devices.cfg`.
     pub fn load_ignored_devices(&self) -> Vec<DeviceId> {
         self.load_rows("ignored_devices.cfg")
             .into_iter()
@@ -293,14 +261,11 @@ impl ConfigRepository {
             .collect()
     }
 
-    /// Saves declined incoming devices to `<base_data_dir>/ignored_devices.cfg`.
     pub fn save_ignored_devices(&self, ignored: &[DeviceId]) {
         let rows: Vec<Vec<String>> = ignored.iter().map(|id| vec![id.to_hex()]).collect();
         self.save_rows("ignored_devices.cfg", &rows);
     }
 
-    /// Loads the chosen colour theme mode from `<base_data_dir>/theme.cfg`.
-    /// Defaults to `ThemeMode::Oled` if the file does not exist or contains invalid data.
     pub fn load_theme(&self) -> ThemeMode {
         self.load_rows("theme.cfg")
             .first()
@@ -309,13 +274,10 @@ impl ConfigRepository {
             .unwrap_or(ThemeMode::Oled)
     }
 
-    /// Saves the chosen colour theme mode to `<base_data_dir>/theme.cfg`.
     pub fn save_theme(&self, theme: ThemeMode) {
         self.save_rows("theme.cfg", &[vec![theme.as_str().to_owned()]]);
     }
 
-    /// Loads the UI language preference from `<base_data_dir>/language.cfg`.
-    /// Defaults to `LanguagePreference::System` if the file is missing or invalid.
     pub fn load_language(&self) -> LanguagePreference {
         self.load_rows("language.cfg")
             .first()
@@ -324,12 +286,10 @@ impl ConfigRepository {
             .unwrap_or_default()
     }
 
-    /// Saves the UI language preference to `<base_data_dir>/language.cfg`.
     pub fn save_language(&self, pref: LanguagePreference) {
         self.save_rows("language.cfg", &[vec![pref.as_str().to_owned()]]);
     }
 
-    /// Lists sorted non-hidden subdirectory names inside `dir_path`.
     pub fn list_subdirectories(&self, dir_path: &str) -> Vec<String> {
         let scan_dir = if dir_path == "ux0:" {
             "ux0:/"
@@ -355,8 +315,6 @@ impl ConfigRepository {
     }
 }
 
-/// Components of a path, comparable whatever its spelling (`ux0:data`, `ux0:/data/`, letter
-/// case: PS Vita storage is case-insensitive).
 fn path_components(path: &str) -> Vec<String> {
     path.split(['/', ':'])
         .filter(|c| !c.is_empty() && *c != ".")
@@ -364,8 +322,6 @@ fn path_components(path: &str) -> Vec<String> {
         .collect()
 }
 
-/// Replaces `path` with `content` through a temp file, keeping the previous version as
-/// `<path>.bak` until the new one is in place (see `syncthing_core::storage::atomic`).
 fn write_replacing(path: &str, content: &str) {
     let tmp = format!("{}.tmp", path);
     if write_file_synced(Path::new(&tmp), content.as_bytes()).is_ok() {
@@ -377,7 +333,6 @@ fn write_replacing(path: &str, content: &str) {
     }
 }
 
-/// Reads `path`, first restoring it from its backup if a replacement was interrupted.
 fn read_recovering(path: &str) -> std::io::Result<String> {
     recover_replaced_file(Path::new(path), Path::new(&backup_path(path)));
     fs::read_to_string(path)

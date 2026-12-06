@@ -1,6 +1,3 @@
-//! `SyncCoordinator`: every `WorkerMsg` / `SyncEvent` maps to the expected `AppState` fields,
-//! toasts and protocol log lines, and progress updates never regress while idle.
-
 mod common;
 
 use std::net::SocketAddr;
@@ -12,8 +9,6 @@ use vita_syncthing_app::application::SyncCoordinator;
 use vita_syncthing_app::domain::{AppState, UiText};
 use vita_syncthing_app::infrastructure::{ConfigRepository, WorkerMsg};
 
-/// Delivers one message through a channel, as the worker thread does, and returns the
-/// coordinator's "redraw" result.
 fn apply(state: &mut AppState, repo: &ConfigRepository, msg: WorkerMsg) -> bool {
     let (tx, rx) = mpsc::channel();
     tx.send(msg).unwrap();
@@ -67,15 +62,12 @@ fn progress_never_moves_backwards_and_is_ignored_while_connected_or_initial_sync
     assert_eq!(state.progress_pct, Some(40));
     assert_eq!(state.status_line, UiText::raw("forty"));
 
-    // Equal percentages refresh the status.
     apply(&mut state, &repo, progress(Some(40), "still forty"));
     assert_eq!(state.status_line, UiText::raw("still forty"));
 
-    // An indeterminate step never replaces a known percentage.
     apply(&mut state, &repo, progress(None, "connecting"));
     assert_eq!(state.progress_pct, Some(40));
 
-    // A known percentage replaces the indeterminate state of 0 and of `None`.
     state.progress_pct = None;
     apply(&mut state, &repo, progress(Some(10), "ten"));
     assert_eq!(state.progress_pct, Some(10));
@@ -83,14 +75,12 @@ fn progress_never_moves_backwards_and_is_ignored_while_connected_or_initial_sync
     apply(&mut state, &repo, progress(None, "init"));
     assert_eq!(state.progress_pct, None);
 
-    // While a session is connected, background retries do not touch the progress at all.
     state.progress_pct = Some(50);
     state.session_connected = true;
     apply(&mut state, &repo, progress(Some(90), "retry"));
     assert_eq!(state.progress_pct, Some(50));
     state.session_connected = false;
 
-    // Same during the initial sync phase of a peer.
     state.initial_sync.begin(DeviceId([0x91; 32]));
     apply(&mut state, &repo, progress(Some(90), "retry"));
     assert_eq!(state.progress_pct, Some(50));
@@ -143,7 +133,6 @@ fn finished_message_closes_the_worker_and_reports_its_summary() {
     assert_eq!(state.current_file, UiText::SyncFinished);
     assert_eq!(state.status_line, UiText::raw("all done"));
 
-    // Nothing pending: nothing to redraw.
     let mut empty: Option<mpsc::Receiver<WorkerMsg>> = None;
     assert!(!SyncCoordinator::process_worker_messages(
         &mut state, &repo, &mut empty
@@ -182,7 +171,6 @@ fn peer_connected_names_the_peer_and_starts_the_index_exchange() {
         .iter()
         .any(|l| l == &format!("Connected via TLS 1.3 to {} (10.0.0.7:22000)", unnamed)));
 
-    // A named peer keeps its name.
     let named = DeviceId([0x94; 32]);
     event(
         &mut state,
@@ -212,7 +200,6 @@ fn peer_connected_over_wan_does_not_overwrite_dynamic_address() {
         address: "dynamic".to_owned(),
     });
 
-    // Connecting via a public IP must not overwrite "dynamic" with the public IP.
     let wan_addr: SocketAddr = "203.0.113.42:22000".parse().unwrap();
     event(
         &mut state,
@@ -228,7 +215,6 @@ fn peer_connected_over_wan_does_not_overwrite_dynamic_address() {
     let saved = repo.load_devices();
     assert_eq!(saved[0].address, "dynamic");
 
-    // Connecting later over LAN updates the address to the local IP.
     let lan_addr: SocketAddr = "192.168.1.42:22000".parse().unwrap();
     event(
         &mut state,
@@ -351,7 +337,6 @@ fn file_events_update_the_counters_the_status_and_the_log() {
         }
     );
 
-    // An unknown total counts as complete; the percentage never exceeds 100.
     event(
         &mut state,
         &repo,

@@ -1,6 +1,3 @@
-//! `DeviceRegistry`: LAN peers discovered passively (bounded list), devices upserted after a TLS
-//! session proved their ID (Short ID placeholder upgrade) and devices added from user input.
-
 mod common;
 
 use common::temp_test_dir;
@@ -14,7 +11,6 @@ fn full(byte: u8) -> DeviceId {
     DeviceId([byte; 32])
 }
 
-/// A Short ID placeholder: the first 7 characters of `full`, as typed by the user.
 fn short_of(full: DeviceId) -> DeviceId {
     let placeholder = DeviceId::parse_user_id(&full.short()).unwrap();
     assert!(placeholder.is_short_placeholder());
@@ -49,7 +45,6 @@ fn discovered_peer_without_name_gets_a_placeholder_label() {
     assert_eq!(state.devices[0].address, "192.168.1.10:22000");
     assert_eq!(state.unpaired_lan_peers, vec![id]);
 
-    // "LAN Peer" is the placeholder name sent by the discovery layer: same label.
     let other = full(0x11);
     DeviceRegistry::register_discovered_peer(&mut state, other, "LAN Peer", "");
     assert_eq!(
@@ -58,7 +53,6 @@ fn discovered_peer_without_name_gets_a_placeholder_label() {
     );
     assert!(state.is_unpaired_lan_peer(&other));
 
-    // A real name is kept as is.
     let named = full(0x12);
     DeviceRegistry::register_discovered_peer(&mut state, named, "Office NAS", "10.0.0.2:22000");
     assert_eq!(state.devices[2].name, "Office NAS");
@@ -72,7 +66,6 @@ fn rediscovered_peer_refreshes_name_and_address_only_with_real_values() {
     let id = full(0x20);
     DeviceRegistry::register_discovered_peer(&mut state, id, "Laptop", "10.0.0.5:22000");
 
-    // Empty name, placeholder name and "dynamic" address never overwrite what is known.
     DeviceRegistry::register_discovered_peer(&mut state, id, "", "dynamic");
     assert_eq!(state.devices.len(), 1);
     assert_eq!(state.devices[0].name, "Laptop");
@@ -82,7 +75,6 @@ fn rediscovered_peer_refreshes_name_and_address_only_with_real_values() {
     assert_eq!(state.devices[0].name, "Laptop");
     assert_eq!(state.devices[0].address, "10.0.0.5:22000");
 
-    // Real values refresh the entry in place.
     DeviceRegistry::register_discovered_peer(&mut state, id, "Laptop 2", "10.0.0.6:22000");
     assert_eq!(state.devices.len(), 1);
     assert_eq!(state.devices[0].name, "Laptop 2");
@@ -101,13 +93,11 @@ fn discovered_peers_are_listed_up_to_the_bound_only() {
     assert_eq!(state.unpaired_lan_peers.len(), MAX_DISCOVERED_PEERS);
     assert_eq!(state.devices.len(), MAX_DISCOVERED_PEERS);
 
-    // One more unknown peer is refused: the list stays bounded.
     let extra = full(0xF0);
     DeviceRegistry::register_discovered_peer(&mut state, extra, "", "");
     assert_eq!(state.unpaired_lan_peers.len(), MAX_DISCOVERED_PEERS);
     assert!(!state.devices.iter().any(|d| d.device_id == extra));
 
-    // A peer already listed is still refreshed when the list is full.
     DeviceRegistry::register_discovered_peer(&mut state, full(1), "Renamed", "");
     assert_eq!(state.devices[0].name, "Renamed");
     assert_eq!(state.devices.len(), MAX_DISCOVERED_PEERS);
@@ -181,7 +171,6 @@ fn upsert_with_the_proven_id_upgrades_a_short_placeholder_everywhere() {
     ShareService::create_share(&mut state, &repo, "docs", "Docs", "ux0:docs");
     ShareService::toggle_device_for_share(&mut state, &repo, 0, placeholder).unwrap();
 
-    // The TLS session proved the full ID: the placeholder becomes that ID everywhere.
     DeviceRegistry::upsert_device(&mut state, &repo, proven, "", "10.4.4.4:22000");
     assert_eq!(state.devices.len(), 1);
     assert_eq!(state.devices[0].device_id, proven);
@@ -201,7 +190,6 @@ fn upgraded_placeholder_keeps_a_custom_name_and_takes_a_given_one() {
     let placeholder = short_of(proven);
     DeviceRegistry::upsert_device(&mut state, &repo, placeholder, "Office NAS", "");
 
-    // No (Short ID) suffix and no name given: the custom name is kept.
     DeviceRegistry::upsert_device(&mut state, &repo, proven, "", "");
     assert_eq!(state.devices[0].device_id, proven);
     assert_eq!(state.devices[0].name, "Office NAS");
@@ -266,16 +254,12 @@ fn add_by_input_parses_the_optional_address_part() {
     let c = full(0x73);
     let d = full(0x74);
 
-    // Host without port: the Syncthing default port is appended.
     let input_a = format!("  {}@ 192.168.1.20  ", a.to_syncthing_string());
     DeviceRegistry::add_device_by_input(&mut state, &repo, &input_a, None).unwrap();
-    // Host with port: kept as typed.
     let input_b = format!("{}@192.168.1.21:2222", b.to_syncthing_string());
     DeviceRegistry::add_device_by_input(&mut state, &repo, &input_b, None).unwrap();
-    // Empty address after '@': the device stays dynamic.
     let input_c = format!("{}@   ", c.to_syncthing_string());
     DeviceRegistry::add_device_by_input(&mut state, &repo, &input_c, None).unwrap();
-    // No '@' at all: dynamic.
     let input_d = d.to_syncthing_string();
     DeviceRegistry::add_device_by_input(&mut state, &repo, &input_d, None).unwrap();
 
@@ -284,7 +268,6 @@ fn add_by_input_parses_the_optional_address_part() {
     assert_eq!(address_of(&state, c), "dynamic");
     assert_eq!(address_of(&state, d), "dynamic");
 
-    // Adding a known device with an address updates it; without one the address is kept.
     let known = format!("{}@10.9.9.9", a.to_syncthing_string());
     DeviceRegistry::add_device_by_input(&mut state, &repo, &known, None).unwrap();
     assert_eq!(address_of(&state, a), "10.9.9.9:22000");
@@ -329,7 +312,6 @@ fn add_of_a_short_id_creates_a_placeholder_and_keeps_its_label_on_repeat() {
     assert_eq!(state.devices[0].name, name);
     assert_eq!(state.devices[0].address, "dynamic");
 
-    // Typing the same Short ID again must not rename the placeholder.
     let (again, name_again, still) =
         DeviceRegistry::add_device_by_input(&mut state, &repo, &short_text, None).unwrap();
     assert_eq!(again, resolved);
@@ -379,11 +361,9 @@ fn add_links_the_device_to_the_share_and_offers_it_when_enabled() {
     assert_eq!(state.shares[0].shared_devices, vec![id]);
     assert_eq!(state.pending_folder_offers, vec!["photos".to_owned()]);
 
-    // Linking again does not duplicate the entry.
     DeviceRegistry::add_device_by_input(&mut state, &repo, &input, Some(0)).unwrap();
     assert_eq!(state.shares[0].shared_devices, vec![id]);
 
-    // A paused share is linked but gets no folder offer.
     ShareService::toggle_selected_share(&mut state, &repo);
     state.pending_folder_offers.clear();
     let other = full(0x79);
@@ -392,7 +372,6 @@ fn add_links_the_device_to_the_share_and_offers_it_when_enabled() {
     assert_eq!(state.shares[0].shared_devices, vec![id, other]);
     assert!(state.pending_folder_offers.is_empty());
 
-    // A share index that no longer exists is ignored, the device is still added.
     let third = full(0x7A);
     DeviceRegistry::add_device_by_input(&mut state, &repo, &third.to_syncthing_string(), Some(9))
         .unwrap();

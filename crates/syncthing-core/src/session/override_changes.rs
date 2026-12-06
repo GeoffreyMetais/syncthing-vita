@@ -1,7 +1,3 @@
-//! Override of a send-only folder's remote changes, requested by the application through
-//! [`SyncControl::request_override`](super::control::SyncControl::request_override) and run in
-//! the persistent loop, where the peer's index is known.
-
 use std::io;
 
 use super::context::SessionContext;
@@ -12,10 +8,6 @@ use super::folders::FolderSyncState;
 use super::keepalive::send_keepalive_if_due;
 use crate::tls::BepTlsStream;
 
-/// Overrides remote changes for every pending send-only folder this session synchronizes
-/// (shared with the peer, send-only, not paused): bumps local versions above remote versions,
-/// creates deletion tombstones for remote-only files, and publishes the updated `Index`.
-/// Returns `true` if at least one folder was overridden.
 pub fn handle_override_requests(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,

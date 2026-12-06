@@ -1,6 +1,3 @@
-//! Crash-safe download staging: temp files seeded from local content, streamed block writes,
-//! commits, and recovery of interrupted commits found by a scan.
-
 mod common;
 
 use std::fs;
@@ -31,14 +28,12 @@ fn test_prepare_download_seeds_the_temp_file_with_local_content() {
     let tmp = storage.download_temp_path("f", "a.bin");
     assert_eq!(fs::read(&tmp).unwrap(), b"hello");
 
-    // Without reuse the temp file starts empty, even though the local file exists.
     storage
         .prepare_download_seeded("f", "a.bin", false)
         .unwrap();
     assert!(tmp.is_file());
     assert_eq!(fs::read(&tmp).unwrap().len(), 0);
 
-    // A new file has no local content to reuse: the temp file is created empty.
     storage.prepare_download("f", "new.bin").unwrap();
     let new_tmp = storage.download_temp_path("f", "new.bin");
     assert!(new_tmp.is_file());
@@ -61,8 +56,6 @@ fn test_temp_and_backup_names_sit_next_to_the_file() {
     );
 }
 
-/// The temp file is cut to the final size when it is longer (seeded from a bigger old file),
-/// and is not extended when it is shorter.
 #[test]
 fn test_streamed_write_cuts_the_temp_file_to_the_final_size() {
     let dir = common::fresh_temp_dir("staging_truncate");
@@ -84,7 +77,6 @@ fn test_streamed_write_cuts_the_temp_file_to_the_final_size() {
     );
     assert_eq!(&content[..3], b"xyz");
 
-    // A shorter temp file is never extended by a block write.
     storage
         .prepare_download_seeded("f", "small.bin", false)
         .unwrap();
@@ -117,8 +109,6 @@ fn test_commit_moves_the_temp_file_into_place_with_its_final_size() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A commit interrupted after the old file was set aside is finished by the next scan, which
-/// must see the restored file in the same pass (not record it as deleted).
 #[test]
 fn test_scan_sees_a_file_restored_from_an_interrupted_commit() {
     let dir = common::fresh_temp_dir("staging_restore_scan");
@@ -126,7 +116,6 @@ fn test_scan_sees_a_file_restored_from_an_interrupted_commit() {
     let root = storage.folder_root("f");
     fs::create_dir_all(&root).unwrap();
     fs::write(root.join("save.bin"), b"keep me").unwrap();
-    // A second file keeps the folder non-empty once the first one is set aside.
     fs::write(root.join("other.bin"), b"other").unwrap();
     storage.build_local_index("f", OWN, &[]).unwrap();
 
@@ -145,15 +134,12 @@ fn test_scan_sees_a_file_restored_from_an_interrupted_commit() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// Leftovers of a download are never promoted to files, and unknown internal names are left
-/// alone by a scan (no restore, no removal, no panic).
 #[test]
 fn test_scan_ignores_leftover_download_files_and_internal_names() {
     let dir = common::fresh_temp_dir("staging_leftovers");
     let storage = FsSyncStorage::new(&dir);
     let root = storage.folder_root("f");
     fs::create_dir_all(&root).unwrap();
-    // A temp file of an unfinished download of `x`, whose `x` does not exist.
     fs::write(root.join(".syncthing.x.tmp"), b"partial").unwrap();
     fs::write(root.join(".stignore"), b"").unwrap();
     fs::write(root.join(".syncthing..bak"), b"odd").unwrap();

@@ -1,6 +1,3 @@
-//! Relay mode: joins a relay so that devices which cannot dial us directly (NAT, firewall)
-//! reach us through it, and runs the sessions it invites us to.
-
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -20,24 +17,15 @@ use super::timing::{
     RELAY_RETRY,
 };
 
-/// What to do with a relay invitation, decided on the relay's thread before any thread is
-/// spent on it. Its `from` is only what the relay claims: the TLS handshake proves it.
 #[derive(Debug)]
 pub enum InvitationTriage {
-    /// A configured device without a session: join the relay session on a thread holding
-    /// this slot until the session is about to run.
     Join(DeviceId, ConnectionSlot),
-    /// `from` is not a device ID.
     Malformed,
-    /// Not a configured device: reported, never joined.
     UnknownDevice(DeviceId),
-    /// The device already has a session: joining would only end in `AlreadyConnected`.
     AlreadyConnected(DeviceId),
-    /// Every slot is taken by invitations still being joined: dropped.
     Busy(DeviceId),
 }
 
-/// Triages an invitation from `from`: the cheap rejections first, then a slot of `slots`.
 pub fn triage_invitation(
     from: &[u8],
     is_configured: impl FnOnce(&DeviceId) -> bool,
@@ -60,7 +48,6 @@ pub fn triage_invitation(
     }
 }
 
-/// The relays to try, in order: the configured ones, or the public pool in a random order.
 pub fn candidate_relays(ctx: &DaemonContext) -> Vec<String> {
     if !ctx.options.static_relays.is_empty() {
         return ctx.options.static_relays.clone();
@@ -91,9 +78,6 @@ pub fn candidate_relays(ctx: &DaemonContext) -> Vec<String> {
     }
 }
 
-/// Keeps us joined to a relay until a stop is requested. At most
-/// [`MAX_PENDING_RELAY_INVITATIONS`] invitations are being joined at a time, whichever relay
-/// they came from.
 pub fn run_relay(ctx: Arc<DaemonContext>) {
     let slots = ConnectionSlots::new(MAX_PENDING_RELAY_INVITATIONS);
     while !ctx.is_stopping() {
@@ -120,7 +104,6 @@ pub fn run_relay(ctx: Arc<DaemonContext>) {
     }
 }
 
-/// Waits for invitations on a joined relay until it is lost or a stop is requested.
 fn serve_relay(ctx: &Arc<DaemonContext>, mut listener: RelayListener, slots: &ConnectionSlots) {
     log(&format!(
         "Reachable through relay {}",
@@ -142,7 +125,6 @@ fn serve_relay(ctx: &Arc<DaemonContext>, mut listener: RelayListener, slots: &Co
     ctx.table().set_relay_uris(Vec::new());
 }
 
-/// Spends a thread on `invitation` only if it may become a session (see [`triage_invitation`]).
 fn accept_invitation(
     ctx: &Arc<DaemonContext>,
     relay_addr: SocketAddr,
@@ -186,8 +168,6 @@ fn accept_invitation(
     }
 }
 
-/// Joins the session the configured device `from` requested through the relay (`slot` is
-/// given back once the session is about to run, or on any earlier exit).
 fn handle_invitation(
     ctx: &DaemonContext,
     relay_addr: SocketAddr,

@@ -1,6 +1,3 @@
-//! PS Vita cryptographic identity persistence (`device_seed.bin` & `cert.der`)
-//! using hardware RNG (`sceKernelGetRandomNumber`) on first install.
-
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -8,14 +5,9 @@ use std::path::Path;
 use syncthing_core::storage::atomic::write_file_synced;
 use syncthing_core::DeviceIdentity;
 
-/// Manages loading or generating the unique ECDSA P-256 device identity on `ux0:`.
 pub struct IdentityStore;
 
 impl IdentityStore {
-    /// Generates 32 bytes of cryptographic entropy using PS Vita's `sceKernelGetRandomNumber`
-    /// (or `/dev/urandom` on host platforms). There is no fallback: a seed derived from
-    /// anything guessable (clock, addresses) would give a private key an attacker can
-    /// recompute, so a failing random source is an error.
     pub fn generate_random_seed() -> io::Result<[u8; 32]> {
         let mut seed = [0u8; 32];
 
@@ -44,8 +36,6 @@ impl IdentityStore {
         }
     }
 
-    /// Loads the existing 32-byte seed from `<base_data_dir>/device_seed.bin`, or creates
-    /// a fresh hardware-random seed on first launch, and exports `cert.der`.
     pub fn load_or_create(base_data_dir: &str) -> io::Result<DeviceIdentity> {
         fs::create_dir_all(base_data_dir)?;
         let seed_path = format!("{}/device_seed.bin", base_data_dir);

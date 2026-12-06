@@ -1,11 +1,8 @@
-//! Turns the session events into log lines and sync activity.
-
 use syncthing_core::{BepFolder, SyncEvent};
 
 use super::context::{DaemonContext, KnownPeer};
 use super::log::log;
 
-/// Formats a byte count (`1.5 MiB`).
 pub fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
     let mut value = bytes as f64;
@@ -21,7 +18,6 @@ pub fn human_bytes(bytes: u64) -> String {
     }
 }
 
-/// Handles one event of the session with `peer`.
 pub fn handle_event(ctx: &DaemonContext, peer: &KnownPeer, event: SyncEvent) {
     match event {
         SyncEvent::PeerConnected {
@@ -119,8 +115,6 @@ pub fn handle_event(ctx: &DaemonContext, peer: &KnownPeer, event: SyncEvent) {
     }
 }
 
-/// A folder the peer shares with us that is not shared with it here: tell the user once how
-/// to accept it (nothing is synchronized without consent).
 fn report_unshared_folders(ctx: &DaemonContext, peer: &KnownPeer, folders: &[BepFolder]) {
     for folder in folders {
         if ctx.storage.is_folder_shared_with(&folder.id, &peer.id) {
@@ -139,7 +133,6 @@ fn report_unshared_folders(ctx: &DaemonContext, peer: &KnownPeer, folders: &[Bep
     }
 }
 
-/// Quotes `s` for a POSIX shell when needed (folder IDs come from peers).
 pub fn shell_word(s: &str) -> String {
     if !s.is_empty()
         && s.chars()

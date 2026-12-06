@@ -1,5 +1,3 @@
-//! End-to-end runs of the `syncthing-cli` binary against a temporary home directory.
-
 mod common;
 
 use std::path::Path;

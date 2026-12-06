@@ -1,11 +1,3 @@
-//! Integration tests for Milestone P2.4:
-//! - Extended `BepFileInfo` metadata (`permissions`, `no_permissions`, `modified_ns`,
-//!   `modified_by`, `symlink_target` with `SYMLINK = 4`).
-//! - Extended `BepClusterConfig` options (`introducer`, `ignore_permissions`, `ignore_delete`,
-//!   and `BepClusterDevice`).
-//! - Live localhost sync with `sync_symlinks = true` (Unix) and `sync_symlinks = false`.
-//! - `SyncEvent::DevicesIntroduced` emitted when an introducer peer announces unknown devices.
-
 mod common;
 
 use std::fs;
@@ -166,7 +158,6 @@ fn live_sync_transfers_symlinks_when_enabled_and_skips_when_disabled() {
     let id_b = DeviceIdentity::from_seed(&[0x42; 32]).unwrap();
     let id_c = DeviceIdentity::from_seed(&[0x43; 32]).unwrap();
 
-    // Case 1: peer B has sync_symlinks = true (Unix), peer C has sync_symlinks = false (Vita-like).
     let dir_a = common::fresh_temp_dir("p24_sym_a");
     let dir_b = common::fresh_temp_dir("p24_sym_b");
     let dir_c = common::fresh_temp_dir("p24_sym_c");
@@ -190,7 +181,6 @@ fn live_sync_transfers_symlinks_when_enabled_and_skips_when_disabled() {
         ..Default::default()
     });
 
-    // Peer B accepts symlinks and permissions.
     let mut storage_b = FsSyncStorage::new(&dir_b);
     storage_b.set_sync_symlinks(true);
     storage_b.set_ignore_permissions(false);
@@ -203,7 +193,6 @@ fn live_sync_transfers_symlinks_when_enabled_and_skips_when_disabled() {
         ..Default::default()
     });
 
-    // Sync A -> B
     let listener_b = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr_b = listener_b.local_addr().unwrap();
     let hello_a = BepHello::new("PeerA", "syncthing-core-test", "0.1.0");
@@ -255,7 +244,6 @@ fn live_sync_transfers_symlinks_when_enabled_and_skips_when_disabled() {
         assert_eq!(mode, 0o750);
     }
 
-    // Peer C has sync_symlinks = false (PS Vita / FAT behavior): skips symlink cleanly.
     let mut storage_c = FsSyncStorage::new(&dir_c);
     storage_c.set_sync_symlinks(false);
     fs::create_dir_all(storage_c.folder_root("shared")).unwrap();

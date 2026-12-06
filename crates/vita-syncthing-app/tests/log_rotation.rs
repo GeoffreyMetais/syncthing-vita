@@ -1,6 +1,3 @@
-//! `syncthing.log` persistence: line format, rotation above `LOG_MAX_BYTES` into
-//! `syncthing.log.1`, and the bounded history read back by the log viewer.
-
 mod common;
 
 use std::fs;
@@ -11,7 +8,6 @@ use vita_syncthing_app::infrastructure::ConfigRepository;
 
 const PREFIX: &str = "[VITA-SYNCTHING] ";
 
-/// Length of the prefix plus the newline added to every log line.
 const LINE_OVERHEAD: usize = PREFIX.len() + 1;
 
 fn log_path(dir: &str) -> String {
@@ -64,10 +60,8 @@ fn test_log_at_exactly_the_limit_is_not_rotated() {
 fn test_log_above_the_limit_is_rotated_to_previous_file() {
     let dir = temp_test_dir("log-rotate");
     let repo = ConfigRepository::new(&dir);
-    // An older rotated file is replaced, not kept.
     fs::write(rotated_path(&dir), "old history\n").unwrap();
 
-    // The first line leaves the log just under the limit: no rotation yet.
     let first = "y".repeat(LOG_MAX_BYTES as usize - LINE_OVERHEAD - 100);
     repo.write_log(&first);
     assert!(fs::metadata(log_path(&dir)).is_ok());
@@ -75,7 +69,6 @@ fn test_log_above_the_limit_is_rotated_to_previous_file() {
         .unwrap()
         .contains("old history"));
 
-    // The second line crosses the limit: the whole log becomes `syncthing.log.1`.
     let second = "w".repeat(200);
     repo.write_log(&second);
     assert!(

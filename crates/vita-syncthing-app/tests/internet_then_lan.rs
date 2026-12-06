@@ -1,13 +1,3 @@
-//! Integration test verifying the WAN/relay -> LAN reconnection transition on the same peer:
-//!
-//! 1. A peer connected over a public WAN/relay IP keeps `"dynamic"` in `devices.cfg` (no public IP
-//!    or relay endpoint is persisted).
-//! 2. `collect_peer_targets` places LAN direct addresses strictly first once discovered, ahead of
-//!    both WAN direct and relay endpoints.
-//! 3. `run_peer_session_loop` with unreachable WAN/relay endpoints in `global` connects over the
-//!    local LAN endpoint (`127.0.0.1:<port>`) as soon as LAN discovery populates `discovered`, and
-//!    `SyncCoordinator` observes `PeerConnected` with that local LAN socket address.
-
 mod common;
 
 use std::net::{SocketAddr, TcpListener};
@@ -54,7 +44,6 @@ fn test_wan_connection_keeps_dynamic_address_in_devices_cfg() {
     let (tx, rx) = mpsc::channel();
     let mut worker_rx = Some(rx);
 
-    // Phase 1: simulate a session established over a public WAN / relay address.
     tx.send(WorkerMsg::SyncEvent(SyncEvent::PeerConnected {
         peer_addr: sock("198.51.100.42:22067"),
         peer_device_id: peer_id,
@@ -111,7 +100,6 @@ fn test_collect_peer_targets_moves_lan_first_when_discovered_after_wan_and_relay
         ],
     )]));
 
-    // Before LAN discovery: WAN direct comes first, then Relay.
     let (resolved, targets_before) = collect_peer_targets(&kd, &discovered, &global);
     assert_eq!(resolved, peer_id);
     assert_eq!(
@@ -125,7 +113,6 @@ fn test_collect_peer_targets_moves_lan_first_when_discovered_after_wan_and_relay
         ]
     );
 
-    // Once LAN discovery observes a local endpoint, LAN direct must be strictly first.
     discovered.lock().unwrap().push((peer_id, vec![lan]));
     let (resolved_after, targets_after) = collect_peer_targets(&kd, &discovered, &global);
     assert_eq!(resolved_after, peer_id);
@@ -154,13 +141,9 @@ fn test_peer_session_loop_connects_on_lan_after_lan_discovery_despite_wan_and_re
     let peer_id = identity_with_byte(0x42);
     let relay_id = identity_with_byte(0x43).device_id;
 
-    // Bind an ephemeral local TCP listener acting as the peer on the LAN.
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let lan_addr = listener.local_addr().unwrap();
 
-    // Unreachable WAN and relay endpoints (RFC 5737 TEST-NET-2) placed in `global`:
-    // because LAN discovery provides `127.0.0.1:<port>` first, `run_peer_session_loop`
-    // connects immediately to `lan_addr` without touching these unreachable WAN/relay targets.
     let unreachable_wan = sock("198.51.100.42:22000");
     let unreachable_relay = sock("198.51.100.99:22067");
 
@@ -221,8 +204,6 @@ fn test_peer_session_loop_connects_on_lan_after_lan_discovery_despite_wan_and_re
         ],
     )]));
 
-    // Populate LAN discovery before starting the session loop (mirrors Phase 2 LAN discovery
-    // providing the local address alongside previously cached WAN/relay endpoints).
     discovered
         .lock()
         .unwrap()

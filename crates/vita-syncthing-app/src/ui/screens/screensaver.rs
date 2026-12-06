@@ -1,5 +1,3 @@
-//! Bouncing DVD-style **OLED Screensaver** (`#000000` background) with live transfer progress.
-
 use crate::domain::{AppState, SyncActivity};
 use crate::ui::gfx::{rgb, Align, FontWeight, Gfx, Icon};
 use crate::ui::i18n;
@@ -9,7 +7,6 @@ use crate::ui::widgets::{draw_indeterminate_progress, draw_progress};
 pub const SAVER_W: f32 = 410.0;
 pub const SAVER_H: f32 = 132.0;
 
-/// Renders the bouncing DVD-style **OLED Screensaver** (`#000000` background).
 pub fn render_oled_screensaver(gfx: &mut Gfx, th: &UiTheme, state: &AppState) {
     let s = i18n::strings(state.language);
     gfx.clear(rgb(0, 0, 0));
@@ -35,8 +32,6 @@ pub fn render_oled_screensaver(gfx: &mut Gfx, th: &UiTheme, state: &AppState) {
         s.app_title,
     );
 
-    // Same state as the sidebar transfer card (`AppState::sync_activity`). The progress bar is
-    // only drawn while a transfer runs: `Some(None)` is an indeterminate bar, `None` no bar.
     let (status_line, bar, colour) = match state.sync_activity() {
         SyncActivity::Downloading => {
             let pct = state.progress_pct.map(|p| p.min(100));

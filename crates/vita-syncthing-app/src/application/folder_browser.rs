@@ -1,7 +1,3 @@
-//! `Files` tab folder browser (`FolderBrowser`): lists the presets and subfolders of the
-//! browsed directory, walks up and down, and applies the selection (new share, or target folder
-//! of a folder offer just accepted).
-
 use crate::application::{ShareCreation, ShareService};
 use crate::domain::{
     ActiveTab, AppState, PickerItem, PickerMode, UiText, BROWSE_TEMPLATE_ID, NEW_SHARE_TEMPLATES,
@@ -11,7 +7,6 @@ use crate::infrastructure::ConfigRepository;
 pub struct FolderBrowser;
 
 impl FolderBrowser {
-    /// Refreshes presets and `ux0:` subdirectories for the currently selected share or new share creation.
     pub fn refresh(state: &mut AppState, repo: &ConfigRepository) {
         let folder_id = if state.picker.mode == PickerMode::CreateNewShare {
             let tail = state
@@ -106,7 +101,6 @@ impl FolderBrowser {
             });
         }
 
-        // In `AcceptedShareTarget` mode the accepted share may keep its default folder.
         let own_share = (state.picker.mode == PickerMode::AcceptedShareTarget)
             .then_some(state.selected_share_idx);
         for item in &mut items {
@@ -124,8 +118,6 @@ impl FolderBrowser {
         state.picker.clamp_scroll();
     }
 
-    /// Default share presets (`NEW_SHARE_TEMPLATES`) listed first at the root of the `Files`
-    /// browser, except those already shared (same folder ID or same target folder).
     fn unshared_template_items(state: &AppState) -> Vec<PickerItem> {
         if parent_dir(&state.picker.current_dir).is_some() {
             return Vec::new();
@@ -153,7 +145,6 @@ impl FolderBrowser {
             .collect()
     }
 
-    /// Navigates one directory level up in the `ux0:` picker, or returns to the `Overview` tab if at root.
     pub fn navigate_up(state: &mut AppState, repo: &ConfigRepository) {
         match parent_dir(&state.picker.current_dir) {
             Some(parent) => {
@@ -165,10 +156,6 @@ impl FolderBrowser {
         }
     }
 
-    /// Applies selection in the `ux0:` directory browser (folders already shared are ignored):
-    /// - If `enter_subdir == true` and item is a directory, descends into it.
-    /// - If `state.picker.mode == PickerMode::CreateNewShare`, creates a new share and opens device assignment.
-    /// - Otherwise, assigns the chosen target path to the share just accepted from an offer.
     pub fn apply_selection(state: &mut AppState, repo: &ConfigRepository, enter_subdir: bool) {
         let Some(item) = state.picker.items.get(state.picker.selected_idx).cloned() else {
             return;
@@ -183,7 +170,6 @@ impl FolderBrowser {
             Self::refresh(state, repo);
             return;
         }
-        // Browsing through the app's data is fine, sharing it is not.
         if repo.is_protected_share_path(&item.path) {
             state.show_toast(UiText::FolderProtected);
             return;
@@ -200,7 +186,6 @@ impl FolderBrowser {
     }
 }
 
-/// A preset row: selecting it picks `path` as is (it cannot be entered).
 fn preset(label: UiText, path: String) -> PickerItem {
     PickerItem {
         label,
@@ -211,8 +196,6 @@ fn preset(label: UiText, path: String) -> PickerItem {
     }
 }
 
-/// Parent of a browsed directory, handling `sceIo` device roots (`ux0:data` -> `ux0:`).
-/// Returns `None` at a root (`ux0:` or `/`).
 fn parent_dir(dir: &str) -> Option<String> {
     let trimmed = dir.trim_end_matches('/');
     match trimmed.rfind('/') {

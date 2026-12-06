@@ -1,5 +1,3 @@
-//! Fallback LAN peer discovery: TCP `22000` subnet scan verified with a TLS `bep/1.0` probe.
-
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -12,15 +10,10 @@ use crate::tls::probe_bep_peer_device_id;
 
 const SCAN_WORKERS: usize = if cfg!(target_os = "vita") { 4 } else { 16 };
 
-/// Scans the local `/24` subnet on TCP port `22000` (plus `127.0.0.1:22000`) and verifies any open
-/// port using a TLS 1.3 (`bep/1.0`) handshake to extract its Syncthing `DeviceId`.
-/// Uses bounded concurrency safe for PS Vita (`sceNet`) and Vita3K.
 pub fn scan_lan_bep_peers(own_device_id: DeviceId) -> Vec<(SocketAddr, Announce)> {
     scan_lan_bep_peers_interruptible(own_device_id, || false)
 }
 
-/// Interruptible variant of [`scan_lan_bep_peers`] that aborts pending TCP connect and TLS probe
-/// steps as soon as `should_stop()` returns `true`.
 pub fn scan_lan_bep_peers_interruptible<F>(
     own_device_id: DeviceId,
     should_stop: F,
@@ -31,9 +24,6 @@ where
     scan_lan_bep_peers_with_options(own_device_id, true, should_stop)
 }
 
-/// Scans the local `/24` subnet on TCP port `22000`, probing `127.0.0.1:22000` only when
-/// `include_loopback` is `true` (callers already bound on TCP `22000` pass `false` to avoid
-/// self-probing their own listener), and aborts early when `should_stop()` returns `true`.
 pub fn scan_lan_bep_peers_with_options<F>(
     own_device_id: DeviceId,
     include_loopback: bool,

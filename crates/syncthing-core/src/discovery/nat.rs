@@ -1,19 +1,11 @@
-//! Pure-Rust NAT traversal clients: NAT-PMP (RFC 6886) and UPnP IGD (SSDP + SOAP/HTTP).
-//!
-//! No external networking or XML crates are used: everything is built directly on `std::net`
-//! (`UdpSocket`, `TcpStream`) so it compiles identically on host platforms and PS Vita.
-
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream, UdpSocket};
 use std::time::{Duration, Instant};
 
 use super::local_ip::detect_local_ipv4;
 
-/// RFC 6886 NAT-PMP UDP port.
 pub const NATPMP_PORT: u16 = 5351;
-/// SSDP multicast address for UPnP discovery.
 pub const SSDP_MULTICAST_ADDR: Ipv4Addr = Ipv4Addr::new(239, 255, 255, 250);
-/// SSDP UDP port.
 pub const SSDP_PORT: u16 = 1900;
 
 const NATPMP_VERSION: u8 = 0;
@@ -22,14 +14,12 @@ const NATPMP_OP_MAP_TCP: u8 = 2;
 const NATPMP_OP_RESPONSE_BIT: u8 = 0x80;
 const MAX_HTTP_RESPONSE_BYTES: usize = 256 * 1024;
 
-/// Which NAT port-mapping protocol produced a [`NatMapping`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NatProtocol {
     NatPmp,
     UpnpIgd,
 }
 
-/// Result of a successful external TCP port mapping.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NatMapping {
     pub external_ip: Ipv4Addr,
@@ -38,7 +28,6 @@ pub struct NatMapping {
     pub protocol: NatProtocol,
 }
 
-/// Decoded NAT-PMP public address response (RFC 6886 §3.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NatPmpPublicAddrResponse {
     pub result_code: u16,
@@ -46,7 +35,6 @@ pub struct NatPmpPublicAddrResponse {
     pub external_ip: Ipv4Addr,
 }
 
-/// Decoded NAT-PMP TCP mapping response (RFC 6886 §3.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NatPmpMapResponse {
     pub result_code: u16,
@@ -56,12 +44,10 @@ pub struct NatPmpMapResponse {
     pub lifetime_secs: u32,
 }
 
-/// Encodes a 2-byte NAT-PMP external address request (`version=0, opcode=0`).
 pub fn encode_natpmp_public_addr_req() -> [u8; 2] {
     [NATPMP_VERSION, NATPMP_OP_PUBLIC_ADDR]
 }
 
-/// Decodes a 12-byte NAT-PMP external address response (RFC 6886 §3.2).
 pub fn decode_natpmp_public_addr_resp(buf: &[u8]) -> io::Result<NatPmpPublicAddrResponse> {
     if buf.len() < 12 {
         return Err(io::Error::new(
@@ -91,7 +77,6 @@ pub fn decode_natpmp_public_addr_resp(buf: &[u8]) -> io::Result<NatPmpPublicAddr
     })
 }
 
-/// Encodes a 12-byte NAT-PMP TCP mapping request (RFC 6886 §3.3, `opcode=2`).
 pub fn encode_natpmp_map_req(
     internal_port: u16,
     external_port: u16,
@@ -100,14 +85,12 @@ pub fn encode_natpmp_map_req(
     let mut pkt = [0u8; 12];
     pkt[0] = NATPMP_VERSION;
     pkt[1] = NATPMP_OP_MAP_TCP;
-    // pkt[2..4] = reserved (0)
     pkt[4..6].copy_from_slice(&internal_port.to_be_bytes());
     pkt[6..8].copy_from_slice(&external_port.to_be_bytes());
     pkt[8..12].copy_from_slice(&lifetime_secs.to_be_bytes());
     pkt
 }
 
-/// Decodes a 16-byte NAT-PMP TCP mapping response (RFC 6886 §3.3).
 pub fn decode_natpmp_map_resp(buf: &[u8]) -> io::Result<NatPmpMapResponse> {
     if buf.len() < 16 {
         return Err(io::Error::new(
@@ -138,7 +121,6 @@ pub fn decode_natpmp_map_resp(buf: &[u8]) -> io::Result<NatPmpMapResponse> {
     })
 }
 
-/// Maps `internal_port` -> `external_port` via NAT-PMP against `gateway:5351`.
 pub fn natpmp_map_tcp(
     gateway: Ipv4Addr,
     internal_port: u16,
@@ -155,8 +137,6 @@ pub fn natpmp_map_tcp(
     )
 }
 
-/// Maps `internal_port` -> `external_port` via NAT-PMP against an explicit `SocketAddr`
-/// (useful for tests bound on `127.0.0.1:<ephemeral_port>`).
 pub fn natpmp_map_tcp_at(
     gateway_addr: SocketAddr,
     internal_port: u16,
@@ -203,12 +183,10 @@ pub fn natpmp_map_tcp_at(
     })
 }
 
-/// Builds an SSDP `M-SEARCH` request targeting `urn:schemas-upnp-org:device:InternetGatewayDevice:1`.
 pub fn build_ssdp_msearch() -> String {
     build_ssdp_msearch_for("urn:schemas-upnp-org:device:InternetGatewayDevice:1")
 }
 
-/// Builds an SSDP `M-SEARCH` request for an arbitrary UPnP `ST` target.
 pub fn build_ssdp_msearch_for(search_target: &str) -> String {
     format!(
         "M-SEARCH * HTTP/1.1\r\n\
@@ -220,7 +198,6 @@ pub fn build_ssdp_msearch_for(search_target: &str) -> String {
     )
 }
 
-/// Extracts the `LOCATION` header URL from an SSDP `M-SEARCH` response (case-insensitive).
 pub fn parse_ssdp_location(response: &str) -> Option<String> {
     for line in response.lines() {
         let line = line.trim_end_matches('\r');
@@ -236,8 +213,6 @@ pub fn parse_ssdp_location(response: &str) -> Option<String> {
     None
 }
 
-/// Extracts `(service_type, control_url)` for `WANIPConnection` or `WANPPPConnection` from a
-/// UPnP InternetGatewayDevice description XML document.
 pub fn parse_igd_control_url(description_xml: &str) -> Option<(String, String)> {
     const TARGET_SERVICES: [&str; 4] = [
         "urn:schemas-upnp-org:service:WANIPConnection:2",
@@ -251,7 +226,6 @@ pub fn parse_igd_control_url(description_xml: &str) -> Option<(String, String)> 
         find_ascii_case_insensitive(&description_xml[search_from..], "<service")
     {
         let block_start = search_from + rel_start;
-        // Skip `<serviceList` etc.
         let after_tag = description_xml[block_start + "<service".len()..]
             .chars()
             .next();
@@ -289,7 +263,6 @@ pub fn parse_igd_control_url(description_xml: &str) -> Option<(String, String)> 
     None
 }
 
-/// Builds a UPnP SOAP XML `AddPortMapping` envelope body.
 pub fn build_add_port_mapping_soap(
     service_type: &str,
     external_port: u16,
@@ -319,7 +292,6 @@ pub fn build_add_port_mapping_soap(
     )
 }
 
-/// Builds a UPnP SOAP XML `GetExternalIPAddress` envelope body.
 pub fn build_get_external_ip_soap(service_type: &str) -> String {
     format!(
         "<?xml version=\"1.0\"?>\r\n\
@@ -332,14 +304,11 @@ pub fn build_get_external_ip_soap(service_type: &str) -> String {
     )
 }
 
-/// Extracts `<NewExternalIPAddress>...</NewExternalIPAddress>` from a UPnP SOAP response.
 pub fn parse_external_ip_soap(xml: &str) -> Option<Ipv4Addr> {
     let text = extract_xml_tag_text(xml, "NewExternalIPAddress")?;
     text.trim().parse::<Ipv4Addr>().ok()
 }
 
-/// Attempts UPnP IGD port mapping first, then falls back to NAT-PMP against inferred local
-/// gateway candidates.
 pub fn discover_and_map_tcp(
     internal_port: u16,
     lease_secs: u32,
@@ -613,7 +582,6 @@ fn extract_xml_tag_text<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
     let open_prefix = format!("<{tag}");
     let open_pos = find_ascii_case_insensitive(xml, &open_prefix)?;
     let after_name = &xml[open_pos + open_prefix.len()..];
-    // Handle `<tag>` or `<tag attr="...">` (not `<tagOther>`), plus namespace prefixes via fallback.
     if after_name.starts_with("/>") {
         return Some("");
     }

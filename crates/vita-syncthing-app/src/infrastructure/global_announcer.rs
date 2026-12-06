@@ -1,9 +1,3 @@
-//! Global Discovery v2 announcer for WAN reachability.
-//!
-//! Periodically announces our reachable addresses (`tcp://0.0.0.0:<port>` and optional
-//! `relay://...` URI from [`SharedRelayUri`]) to Syncthing's public Global Discovery v2 servers.
-//! On PS Vita (`SceNet` is IPv4-only), only the IPv4 announce server is queried.
-
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
 use std::time::Instant;
@@ -19,7 +13,6 @@ use super::relay_listener::{get_shared_relay_uri, SharedRelayUri};
 use super::sync_worker::WorkerMsg;
 use crate::domain::defaults::{GLOBAL_ANNOUNCE_POLL, GLOBAL_DISCOVERY_TIMEOUT};
 
-/// Shared context passed to [`run_global_announcer`] by `spawn_sync_worker` (or tests).
 #[derive(Clone)]
 pub struct GlobalAnnouncerContext {
     pub identity: DeviceIdentity,
@@ -29,8 +22,6 @@ pub struct GlobalAnnouncerContext {
     pub tx: Sender<WorkerMsg>,
 }
 
-/// Builds the list of addresses to announce on Global Discovery v2:
-/// `tcp://0.0.0.0:<port>` (the server substitutes our public IP) and optional `relay://...`.
 pub fn build_announced_addresses(listen_port: Option<u16>, relay_uri: Option<&str>) -> Vec<String> {
     let mut addresses = Vec::new();
     if let Some(port) = listen_port.filter(|&p| p != 0) {
@@ -42,7 +33,6 @@ pub fn build_announced_addresses(listen_port: Option<u16>, relay_uri: Option<&st
     addresses
 }
 
-/// Returns the Global Discovery v2 announce server URLs for the given IPv4-only constraint.
 pub fn announce_servers(ipv4_only: bool) -> &'static [&'static str] {
     if ipv4_only {
         &DEFAULT_ANNOUNCE_SERVERS[..1]
@@ -51,14 +41,10 @@ pub fn announce_servers(ipv4_only: bool) -> &'static [&'static str] {
     }
 }
 
-/// Default Global Discovery v2 announce servers: IPv4-only on PS Vita (`SceNet` has no IPv6),
-/// both IPv4 and IPv6 on host.
 pub fn default_announce_servers() -> &'static [&'static str] {
     announce_servers(cfg!(target_os = "vita"))
 }
 
-/// Runs the Global Discovery v2 announcer against [`default_announce_servers`] until
-/// `ctx.control.is_stop_requested()`.
 pub fn run_global_announcer(ctx: GlobalAnnouncerContext) {
     let servers: Vec<HttpsServer> = default_announce_servers()
         .iter()
@@ -71,8 +57,6 @@ pub fn run_global_announcer(ctx: GlobalAnnouncerContext) {
     run_global_announcer_on(&servers, &client, &ctx);
 }
 
-/// Runs the Global Discovery v2 announcer loop against `servers` using `client` until
-/// `ctx.control.is_stop_requested()`.
 pub fn run_global_announcer_on(
     servers: &[HttpsServer],
     client: &HttpsClient,

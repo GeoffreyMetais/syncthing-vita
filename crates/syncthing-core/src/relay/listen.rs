@@ -1,8 +1,3 @@
-//! Relay "permanent" mode: a device that cannot accept incoming TCP connections (NAT) joins a
-//! relay and waits for `SessionInvitation`s, then joins each invited session (see
-//! [`super::client::join_relay_session`]). The relay URL is announced on Global Discovery so
-//! that peers request sessions with this device through it.
-
 use std::io::{self, Read, Write};
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
@@ -17,14 +12,10 @@ use crate::tls::client::open_tls_stream_with_alpn;
 use crate::tls::polling::is_socket_timeout_or_would_block;
 use crate::tls::BepTlsStream;
 
-/// We ping the relay when it has been silent this long (relays ping every minute).
 const IDLE_PING_AFTER: Duration = Duration::from_secs(90);
-/// The connection is considered dead when the relay has been silent this long.
 const RELAY_SILENCE_TIMEOUT: Duration = Duration::from_secs(150);
-/// Read timeout once the first byte of a message arrived.
 const MESSAGE_COMPLETION_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// A permanent connection to a relay, receiving invitations for incoming sessions.
 pub struct RelayListener {
     stream: BepTlsStream,
     relay_addr: SocketAddr,
@@ -34,7 +25,6 @@ pub struct RelayListener {
 }
 
 impl RelayListener {
-    /// Connects to `relay_addr` (authenticating `relay_device_id`) and joins it permanently.
     pub fn join(
         identity: &DeviceIdentity,
         relay_addr: SocketAddr,
@@ -87,8 +77,6 @@ impl RelayListener {
         self.relay_addr
     }
 
-    /// The `relay://` URI peers use to reach us through this relay (announce it on Global
-    /// Discovery).
     pub fn relay_uri(&self) -> String {
         format!(
             "relay://{}/?id={}",
@@ -97,8 +85,6 @@ impl RelayListener {
         )
     }
 
-    /// Waits up to `poll` for an invitation, answering the relay's `Ping`s meanwhile.
-    /// `Ok(None)`: nothing yet. An error means the relay connection is lost (join again).
     pub fn poll_invitation(&mut self, poll: Duration) -> io::Result<Option<SessionInvitation>> {
         let deadline = Instant::now() + poll;
         loop {
@@ -130,7 +116,6 @@ impl RelayListener {
         }
     }
 
-    /// Pings a silent relay once, and gives up on one silent for too long.
     fn keep_alive(&mut self) -> io::Result<()> {
         let silence = self.last_heard.elapsed();
         if silence >= RELAY_SILENCE_TIMEOUT {
@@ -147,7 +132,6 @@ impl RelayListener {
         Ok(())
     }
 
-    /// Reads one message if its first byte arrives within `poll`.
     fn try_read_message(&mut self, poll: Duration) -> io::Result<Option<RelayMessage>> {
         let _ = self.stream.get_mut().set_read_timeout(Some(poll));
         let mut header = [0u8; 12];

@@ -1,7 +1,3 @@
-//! Revert of a receive-only folder's local changes, requested by the application through
-//! [`SyncControl::request_revert`](super::control::SyncControl::request_revert) and run in the
-//! persistent loop, where the peer's index is known.
-
 use std::io;
 
 use super::context::SessionContext;
@@ -13,19 +9,12 @@ use super::folders::FolderSyncState;
 use super::keepalive::send_keepalive_if_due;
 use crate::tls::BepTlsStream;
 
-/// Outcome of handling UI-requested reverts for receive-only folders.
 pub enum RevertOutcome {
-    /// No revert was requested for any synchronized receive-only folder.
     Idle,
-    /// At least one folder was reverted and its updated index was published.
     Reverted,
-    /// The peer sent a BEP `Close` frame with this reason while reverting.
     ClosedByPeer(String),
 }
 
-/// Reverts every pending folder this session synchronizes (shared with the peer, receive-only,
-/// not paused): local changes are dropped, the peer's version is pulled again and the result
-/// is published.
 pub fn handle_revert_requests(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,

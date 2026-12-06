@@ -1,5 +1,3 @@
-//! Device edits: adding, removing and looking up remote devices.
-
 use syncthing_core::DeviceId;
 
 use super::error::ConfigError;
@@ -8,7 +6,6 @@ use super::model::{
 };
 
 impl Config {
-    /// Adds a device. The name defaults to the 7-character short ID, the addresses to `dynamic`.
     pub fn add_device(
         &mut self,
         id: &str,
@@ -37,7 +34,6 @@ impl Config {
         Ok(device)
     }
 
-    /// Removes a device and unshares it from every folder.
     pub fn remove_device(&mut self, id: &str) -> Result<(), ConfigError> {
         let device_id = parse_device_id(id)?;
         let index = self
@@ -52,7 +48,6 @@ impl Config {
         Ok(())
     }
 
-    /// The configured device with this ID, if any.
     pub fn device(&self, id: &DeviceId) -> Option<&DeviceConfig> {
         self.devices
             .iter()
@@ -60,7 +55,6 @@ impl Config {
     }
 }
 
-/// `host:port` becomes `tcp://host:port`; `dynamic` and URLs are kept.
 fn normalize_address(address: &str) -> String {
     let address = address.trim();
     if address == DYNAMIC_ADDRESS || address.contains("://") {

@@ -1,5 +1,3 @@
-//! Messages of configuration errors, as printed to the user.
-
 use syncthing_cli::config::ConfigError;
 
 #[test]

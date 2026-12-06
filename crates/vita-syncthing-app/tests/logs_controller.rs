@@ -1,6 +1,3 @@
-//! Log viewer controller (`LogsController`): scroll buttons (one line / one page), the buttons it
-//! consumes from the frame, and the viewer actions (`OpenLogs`, `CloseLogs`, history toggle).
-
 mod common;
 
 use common::temp_test_dir;
@@ -11,7 +8,6 @@ use vita_syncthing_app::infrastructure::{
     BTN_TRIANGLE, BTN_UP,
 };
 
-/// State with `lines` session log lines and the viewer open on the newest ones.
 fn setup(name: &str, lines: usize) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);
@@ -23,14 +19,12 @@ fn setup(name: &str, lines: usize) -> (String, ConfigRepository, AppState) {
     (dir, repo, state)
 }
 
-/// Scrolls the viewer with `buttons` and returns the buttons left in the frame.
 fn scroll(state: &mut AppState, buttons: u32) -> u32 {
     let mut pressed = buttons;
     LogsController::scroll(state, &mut pressed);
     pressed
 }
 
-/// First visible line index of the open viewer.
 fn top(state: &AppState) -> usize {
     let view = state.log_view.as_ref().expect("viewer open");
     view.window(view.lines(&state.logs).len()).0
@@ -46,7 +40,6 @@ fn test_open_starts_on_the_newest_lines_and_close_removes_the_viewer() {
     assert_eq!(top(&state), 40 - LOG_VIEW_ROWS);
     LogsController::apply(&mut state, &repo, UiAction::CloseLogs);
     assert!(state.log_view.is_none());
-    // Closing again, or other viewer actions without a viewer, change nothing.
     LogsController::apply(&mut state, &repo, UiAction::CloseLogs);
     LogsController::apply(&mut state, &repo, UiAction::ScrollLogsOlder);
     LogsController::apply(&mut state, &repo, UiAction::ToggleLogHistory);
@@ -107,13 +100,11 @@ fn test_cross_is_consumed_but_does_nothing_in_the_viewer() {
 fn test_other_buttons_are_left_in_the_frame() {
     let (dir, _repo, mut state) = setup("logs-ctl-passthrough", 40);
     let start = top(&state);
-    // Circle (close) and Triangle (history) are for the viewer's hints, not for scrolling.
     assert_eq!(
         scroll(&mut state, BTN_CIRCLE | BTN_TRIANGLE),
         BTN_CIRCLE | BTN_TRIANGLE
     );
     assert_eq!(top(&state), start);
-    // Scrolling buttons pressed with another one: only the scrolling ones are consumed.
     assert_eq!(scroll(&mut state, BTN_UP | BTN_CIRCLE), BTN_CIRCLE);
     assert_eq!(top(&state), start - 1);
     let _ = std::fs::remove_dir_all(&dir);
@@ -122,7 +113,6 @@ fn test_other_buttons_are_left_in_the_frame() {
 #[test]
 fn test_toggle_history_loads_syncthing_log_and_back_to_the_session() {
     let (dir, repo, mut state) = setup("logs-ctl-history", 5);
-    // Earlier history written by a previous session into syncthing.log.
     repo.write_log("old entry 1");
     repo.write_log("old entry 2");
     LogsController::apply(&mut state, &repo, UiAction::ToggleLogHistory);
@@ -143,7 +133,6 @@ fn test_scroll_actions_move_by_a_page_from_the_hint_bar() {
     assert_eq!(top(&state), start - LOG_VIEW_PAGE);
     LogsController::apply(&mut state, &repo, UiAction::ScrollLogsNewer);
     assert_eq!(top(&state), start);
-    // Actions that are not viewer actions are ignored by the viewer.
     LogsController::apply(&mut state, &repo, UiAction::Inert);
     assert_eq!(top(&state), start);
     assert!(state.log_view.is_some());

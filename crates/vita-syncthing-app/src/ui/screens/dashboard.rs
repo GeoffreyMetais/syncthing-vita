@@ -1,6 +1,3 @@
-//! Tab 1 (`Overview` / `Dashboard`): compact "This device" card (`QR / ID` & `New Share`
-//! actions) above the list of shares (`ui/screens/shares.rs`).
-
 use crate::domain::{AppState, FocusSlot, HitMap, Hotspot, Rect, UiAction, UiText};
 use crate::ui::gfx::{Align, FontWeight, Gfx, Icon, PadButton};
 use crate::ui::i18n;
@@ -10,12 +7,9 @@ use crate::ui::widgets::{
     action_width, draw_action_hotspot, draw_card, draw_chip, draw_hint_bar, draw_page_title, Hint,
 };
 
-/// Height of the "This device" card.
 const HERO_CARD_H: i32 = 104;
-/// Vertical gap between the device card and the share list.
 const SECTION_GAP: i32 = 10;
 
-/// Renders Tab 1: **Overview** (`Dashboard`).
 pub fn render_dashboard_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let active_count = state.shares.iter().filter(|s| s.enabled).count();
@@ -32,7 +26,6 @@ pub fn render_dashboard_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits:
         Hint::action(PadButton::Circle, s.action_qr_id, UiAction::ShowDeviceId),
         Hint::action(PadButton::Triangle, s.action_new_share, UiAction::NewShare),
     ];
-    // `Delete` is only offered when there is a share to delete.
     if has_selection {
         hints.push(Hint::action(
             PadButton::Square,
@@ -49,7 +42,6 @@ pub fn render_dashboard_tab(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits:
     draw_hint_bar(gfx, th, hits, &hints);
 }
 
-/// "This device" card: name, status, Device ID and the `[QR / ID, New Share]` header buttons.
 fn draw_device_card(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let header_focused = state.is_focused(FocusSlot::Header { col: 0 })
@@ -63,7 +55,6 @@ fn draw_device_card(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hi
         HERO_CARD_H,
         header_focused,
     );
-    // Touching the device card shows its ID; the buttons declared below sit on top of it.
     hits.add(Hotspot {
         rect: Rect::new(CONTENT_X, CONTENT_Y, CONTENT_W, HERO_CARD_H),
         action: UiAction::ShowDeviceId,
@@ -119,7 +110,6 @@ fn draw_device_card(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hi
     let bx_new = CONTENT_R - 16 - act_new_w;
     let bx_qr = bx_new - 10 - act_qr_w;
     let buttons_cy = CONTENT_Y + 70;
-    // Text left of the buttons stays clear of their focus ring.
     let text_w = bx_qr - 16 - tx;
 
     gfx.text_fit(
@@ -133,7 +123,6 @@ fn draw_device_card(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut Hi
         &s.text(&state.status_line),
     );
 
-    // The ID value follows the (translated) label instead of a fixed column.
     let id_label_w = gfx.text(
         tx,
         CONTENT_Y + 78,

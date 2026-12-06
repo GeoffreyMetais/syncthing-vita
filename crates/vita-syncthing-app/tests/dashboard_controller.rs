@@ -1,6 +1,3 @@
-//! `Overview` D-pad focus (`DashboardController`): the device card header row, then one row per
-//! share with its `[Devices, Delete]` buttons, with the edges of the list.
-
 mod common;
 
 use common::{press, temp_test_dir};
@@ -19,7 +16,6 @@ fn setup(name: &str, shares: usize) -> (String, ConfigRepository, AppState) {
         let path = format!("{dir}/{id}");
         ShareService::create_share(&mut state, &repo, &id, &id, &path);
     }
-    // Creating a share selects it: start from the first row of the list.
     state.selected_share_idx = 0;
     state.active_tab = ActiveTab::Dashboard;
     state.reset_nav_for_tab();
@@ -45,7 +41,6 @@ fn test_down_walks_from_header_to_rows_and_stops_at_the_last_row() {
     assert_eq!(state.selected_share_idx, 1);
     press(&mut state, &repo, BTN_DOWN);
     assert_eq!(state.selected_share_idx, 2);
-    // Last row: Down stays on it.
     press(&mut state, &repo, BTN_DOWN);
     assert_eq!(state.selected_share_idx, 2);
     assert!(!state.is_header_focused(ActiveTab::Dashboard));
@@ -61,10 +56,8 @@ fn test_up_walks_back_to_the_header_and_stops_there() {
     press(&mut state, &repo, BTN_UP);
     assert_eq!(state.selected_share_idx, 0);
     assert!(!state.is_header_focused(ActiveTab::Dashboard));
-    // First row: Up goes to the device card header.
     press(&mut state, &repo, BTN_UP);
     assert!(state.is_header_focused(ActiveTab::Dashboard));
-    // Header: Up has nowhere to go and does not touch the share selection.
     press(&mut state, &repo, BTN_UP);
     assert!(state.is_header_focused(ActiveTab::Dashboard));
     assert_eq!(state.selected_share_idx, 0);
@@ -74,14 +67,12 @@ fn test_up_walks_back_to_the_header_and_stops_there() {
 #[test]
 fn test_header_row_has_two_buttons_and_left_returns_to_sidebar() {
     let (dir, repo, mut state) = setup("dash-header-cols", 1);
-    // Right on the header moves to New Share, and stops there (two buttons).
     press(&mut state, &repo, BTN_RIGHT);
     press(&mut state, &repo, BTN_RIGHT);
     assert_eq!(state.nav.col, 1);
     assert_eq!(press(&mut state, &repo, BTN_CROSS), UserCommand::None);
     assert_eq!(state.modal, ModalDialog::CreateShare { selected_idx: 0 });
     state.modal = ModalDialog::None;
-    // Left back to QR / ID, then Left leaves for the sidebar.
     press(&mut state, &repo, BTN_LEFT);
     assert_eq!(state.nav.col, 0);
     press(&mut state, &repo, BTN_LEFT);
@@ -96,7 +87,6 @@ fn test_share_row_has_two_buttons_and_right_stops_on_delete() {
     for _ in 0..5 {
         press(&mut state, &repo, BTN_RIGHT);
     }
-    // Devices (0), Delete (1): Right never goes past Delete.
     assert_eq!(state.nav.col, 1);
     assert_eq!(state.focused_action(ActiveTab::Dashboard), Some(1));
     press(&mut state, &repo, BTN_LEFT);
@@ -113,7 +103,6 @@ fn test_header_column_is_kept_when_moving_from_a_share_row() {
     press(&mut state, &repo, BTN_RIGHT);
     press(&mut state, &repo, BTN_RIGHT);
     assert_eq!(state.nav.col, 1);
-    // Up to the header: the column stays within the header's buttons.
     press(&mut state, &repo, BTN_UP);
     assert!(state.is_header_focused(ActiveTab::Dashboard));
     assert_eq!(state.nav.col, 1);

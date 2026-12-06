@@ -1,6 +1,3 @@
-//! TLS 1.3 server connections: a peer that dialed us (incoming TCP connection, or a relay
-//! session we were invited to with `ServerSocket` set).
-
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
@@ -15,28 +12,21 @@ use super::{BepTlsStream, BEP_ALPN};
 use crate::cert::DeviceIdentity;
 use crate::device_id::DeviceId;
 
-/// A peer connection accepted and authenticated: the TLS handshake is complete, nothing else
-/// has been exchanged yet. The application decides from [`Self::peer_device_id`] whether to
-/// run a session ([`crate::session::accept_and_sync`]) or drop the connection.
 pub struct IncomingBepStream {
     pub(crate) stream: BepTlsStream,
     peer_device_id: DeviceId,
 }
 
 impl IncomingBepStream {
-    /// The `DeviceId` proven by the peer's certificate.
     pub fn peer_device_id(&self) -> DeviceId {
         self.peer_device_id
     }
 
-    /// Consumes this wrapper and returns the underlying authenticated TLS stream.
     pub fn into_stream(self) -> BepTlsStream {
         self.stream
     }
 }
 
-/// Server configuration: our certificate, a mandatory client certificate (recorded in the
-/// returned slot) and the BEP ALPN.
 fn bep_server_config(identity: &DeviceIdentity) -> io::Result<(ServerConfig, ObservedDeviceId)> {
     let provider: Arc<CryptoProvider> = Arc::new(super::crypto_provider());
     let observed: ObservedDeviceId = Arc::new(Mutex::new(None));
@@ -61,10 +51,6 @@ fn bep_server_config(identity: &DeviceIdentity) -> io::Result<(ServerConfig, Obs
     Ok((config, observed))
 }
 
-/// Runs the server side of the TLS handshake on `tcp` and returns the authenticated stream.
-/// Fails if the handshake fails, takes longer than `timeout` in total (a peer trickling bytes
-/// cannot hold the connection longer), or the peer presented no certificate. The returned
-/// stream's socket has `timeout` as its read and write timeouts.
 pub fn accept_bep_tls_stream(
     identity: &DeviceIdentity,
     mut tcp: TcpStream,
@@ -95,15 +81,12 @@ pub fn accept_bep_tls_stream(
     })
 }
 
-/// The socket during the handshake: every read and write is bounded by the time left before
-/// `deadline` (a per-operation timeout alone would restart with each byte received).
 struct DeadlineIo<'a> {
     tcp: &'a mut TcpStream,
     deadline: Instant,
 }
 
 impl DeadlineIo<'_> {
-    /// Time left before the deadline (an error once it passed).
     fn time_left(&self) -> io::Result<Duration> {
         self.deadline
             .checked_duration_since(Instant::now())

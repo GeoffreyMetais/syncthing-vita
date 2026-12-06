@@ -1,6 +1,3 @@
-//! Session building blocks tested directly: the control handle shared with the UI, the
-//! per-session context, the folder bookkeeping and the upload statistics.
-
 mod common;
 
 use std::time::Duration;
@@ -42,7 +39,6 @@ fn test_rescan_request_is_taken_once_and_counted_by_epoch() {
     assert_eq!(control.rescan_epoch(), 1);
     assert!(control.take_rescan_request());
     assert!(!control.take_rescan_request());
-    // The epoch counts requests; taking the request does not change it.
     assert_eq!(control.rescan_epoch(), 1);
 
     control.request_rescan();
@@ -64,7 +60,6 @@ fn test_context_attaches_the_control_handle_timings_and_stop_flag() {
     assert!(!ctx.is_stop_requested());
     ctx.set_control(&control);
     assert_eq!(ctx.tuning, control.tuning());
-    // A zero keepalive interval makes a keepalive due immediately.
     assert!(ctx.keepalive_due());
 
     assert!(!ctx.is_stop_requested());
@@ -122,7 +117,6 @@ fn test_served_blocks_are_counted_in_the_upload_statistics() {
     assert_eq!(ctx.stats.blocks_uploaded, 2);
     assert_eq!(ctx.stats.bytes_uploaded, 10);
 
-    // A refused request is answered but not counted.
     let mut storage_refused =
         FsSyncStorage::new(common::fresh_temp_dir("session_state_upload_refused"));
     storage_refused.set_folder_devices("saves", Vec::new());
@@ -186,7 +180,6 @@ fn test_local_indexes_are_stored_and_looked_up_per_folder() {
     assert_eq!(folders.local_index("b").unwrap().files.len(), 2);
     assert!(folders.local_index("c").is_none());
 
-    // Updating one folder replaces its index in place and leaves the other ones alone.
     folders.upsert_local_index(index("a", 3));
     assert_eq!(folders.local_indexes.len(), 2);
     assert_eq!(folders.local_index("a").unwrap().files.len(), 3);

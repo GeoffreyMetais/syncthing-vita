@@ -1,7 +1,3 @@
-//! Confirmation and information dialogs (`modal_input/dialogs.rs`): `ConfirmDeleteShare`,
-//! `ConfirmRevertShare` (back to `ManageDevices`, revert queued for read-only shares only),
-//! `ConfirmQuit` and `ShowDeviceId` transitions.
-
 mod common;
 
 use common::{press, temp_test_dir};
@@ -16,7 +12,6 @@ use vita_syncthing_app::infrastructure::{
 
 const PEER: DeviceId = DeviceId([0x61; 32]);
 
-/// One share `Saves` (index 0) linked to `PEER`.
 fn setup(name: &str) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);

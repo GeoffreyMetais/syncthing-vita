@@ -1,6 +1,3 @@
-//! Local disk scans into the folder database: change detection (size, mtime, type), tombstones,
-//! the missing-folder guard, adoption of identical remote versions and unusual file kinds.
-
 mod common;
 
 use std::fs::{self, File};
@@ -58,7 +55,6 @@ fn test_scanned_modification_times_are_advertised() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A size change is a change even when the modification time did not move.
 #[test]
 fn test_size_change_is_detected_with_the_same_mtime() {
     let dir = common::fresh_temp_dir("scan_size_change");
@@ -84,7 +80,6 @@ fn test_size_change_is_detected_with_the_same_mtime() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A directory whose time changed is not a new version: directories carry no content.
 #[test]
 fn test_unchanged_directory_keeps_its_version_when_its_time_changes() {
     let dir = common::fresh_temp_dir("scan_dir_time");
@@ -107,8 +102,6 @@ fn test_unchanged_directory_keeps_its_version_when_its_time_changes() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A file whose only change is its time is re-read, the new time is stored, and nothing is
-/// advertised anew.
 #[test]
 fn test_same_content_with_a_new_mtime_only_updates_the_disk_time() {
     let dir = common::fresh_temp_dir("scan_touch");
@@ -131,8 +124,6 @@ fn test_same_content_with_a_new_mtime_only_updates_the_disk_time() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A file that reappears on disk while the database still holds a tombstone for it is live
-/// again. The database is written by hand (as an earlier run would have left it).
 #[test]
 fn test_file_recreated_over_a_tombstone_is_live_again() {
     let dir = common::fresh_temp_dir("scan_resurrect");
@@ -164,8 +155,6 @@ fn test_file_recreated_over_a_tombstone_is_live_again() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A folder emptied by the user (or by a crash) is not read as deletions when it knows live
-/// files, but a removed file is recorded as deleted while others remain.
 #[test]
 fn test_emptied_folder_keeps_its_live_entries() {
     let dir = common::fresh_temp_dir("scan_guard");
@@ -192,8 +181,6 @@ fn test_emptied_folder_keeps_its_live_entries() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// Identical content announced by a valid remote entry adopts that entry's version, so every
-/// peer sees one version for the content. Different content or an invalid entry does not.
 #[test]
 fn test_identical_remote_versions_are_adopted() {
     let dir = common::fresh_temp_dir("scan_adopt");
@@ -251,7 +238,6 @@ fn test_identical_remote_versions_are_adopted() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// Special files (FIFOs, sockets, devices) are neither indexed nor opened by a scan.
 #[cfg(unix)]
 #[test]
 fn test_named_pipes_are_not_indexed() {
@@ -264,9 +250,8 @@ fn test_named_pipes_are_not_indexed() {
     let status = std::process::Command::new("mkfifo").arg(&fifo).status();
     if !matches!(status, Ok(s) if s.success()) {
         let _ = fs::remove_dir_all(&dir);
-        return; // mkfifo unavailable: nothing to check.
+        return;
     }
-    // Lets a scan that (wrongly) opens the pipe read end and finish, instead of blocking.
     let writer = fifo.clone();
     std::thread::spawn(move || {
         let _ = fs::OpenOptions::new().write(true).open(writer);
@@ -278,7 +263,6 @@ fn test_named_pipes_are_not_indexed() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A removed file keeps a tombstone in the database with no size and no blocks.
 #[test]
 fn test_removed_file_is_stored_as_a_bare_tombstone() {
     let dir = common::fresh_temp_dir("scan_tombstone_db");

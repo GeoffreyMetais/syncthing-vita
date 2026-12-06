@@ -1,5 +1,3 @@
-//! Local Discovery socket: several programs on one computer share UDP 21027.
-
 use syncthing_cli::daemon::lan::{our_announce, LanBeacon};
 use syncthing_core::{DeviceIdentity, DISCOVERY_PORT};
 
@@ -37,17 +35,14 @@ fn replies_are_bounded_and_configured_devices_are_always_answered() {
     for n in 0..MAX_LAN_REPLIES_TO_UNKNOWN as u32 {
         assert!(schedule.is_due(device(n), now));
     }
-    // The same device is answered once per interval; other unknown devices wait.
     assert!(!schedule.is_due(device(0), now));
     for n in 0..1000 {
         assert!(!schedule.is_due(device(100_000 + n), now));
     }
     assert_eq!(schedule.len(), MAX_LAN_REPLIES_TO_UNKNOWN);
-    // A configured device is answered whatever the unknown ones did.
     assert!(schedule.is_due(configured, now));
     assert!(!schedule.is_due(configured, now));
 
-    // Once the interval elapsed, the old answers are forgotten.
     let later = now + LAN_ANNOUNCE_INTERVAL.max(LAN_REPLY_INTERVAL) + Duration::from_millis(1);
     assert!(schedule.is_due(device(100_000), later));
     assert!(schedule.is_due(device(0), later));

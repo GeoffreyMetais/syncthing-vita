@@ -1,6 +1,3 @@
-//! Value objects of `domain/models.rs` and `domain/ui_text.rs`: languages, theme and share
-//! modes, camera preview, byte formatting, keypad layout and text constructors.
-
 use syncthing_core::DeviceId;
 use vita_syncthing_app::domain::{
     fmt_size, ActiveTab, CameraPreview, Language, LanguagePreference, PickerMode, ShareConfigEntry,
@@ -146,7 +143,6 @@ fn test_share_mode_default_toggle_and_codes() {
     assert_eq!(ShareMode::from_code("so"), ShareMode::SendOnly);
     assert_eq!(ShareMode::from_code(" so "), ShareMode::SendOnly);
     assert_eq!(ShareMode::from_code("rw"), ShareMode::ReadWrite);
-    // Missing or unknown codes are read & write (legacy `shares.cfg` lines).
     assert_eq!(ShareMode::from_code(""), ShareMode::ReadWrite);
     assert_eq!(ShareMode::from_code("RO"), ShareMode::ReadWrite);
 }
@@ -199,7 +195,6 @@ fn test_camera_preview_needs_a_complete_frame() {
 
 #[test]
 fn test_camera_preview_needs_a_non_empty_width_and_height() {
-    // Zero width with a height and an empty buffer is not a frame, even though 0 == 0 * height.
     let no_width = CameraPreview {
         width: 0,
         height: 2,
@@ -210,7 +205,6 @@ fn test_camera_preview_needs_a_non_empty_width_and_height() {
 
 #[test]
 fn test_camera_preview_frame_length_is_width_times_height() {
-    // A 3 x 2 frame has 6 pixels: 3 + 2 = 5 is not the expected length.
     let wide = CameraPreview {
         width: 3,
         height: 2,

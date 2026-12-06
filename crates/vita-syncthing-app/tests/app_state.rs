@@ -1,5 +1,3 @@
-//! `AppState` queries over devices, sessions, shares and folder offers (zero I/O).
-
 use syncthing_core::DeviceId;
 use vita_syncthing_app::domain::{
     AppState, FolderOffer, IgnoredFolder, KnownDevice, ModalDialog, ShareConfigEntry, ShareMode,
@@ -81,7 +79,6 @@ fn test_approved_devices_excludes_unlinked_unpaired_peers_only() {
     );
     s.unpaired_lan_peers = vec![A, B];
     let names: Vec<String> = s.approved_devices().into_iter().map(|d| d.name).collect();
-    // A is unpaired and not linked: excluded. B is unpaired but linked: kept. C is not unpaired.
     assert_eq!(names, vec!["b".to_owned(), "c".to_owned()]);
     assert!(s.has_configured_peers());
 }
@@ -111,7 +108,6 @@ fn test_sync_peers_need_an_enabled_share_linked_to_them() {
         vec![device(A, "a"), device(B, "b"), device(C, "c")],
     );
     let ids: Vec<DeviceId> = s.sync_peers().into_iter().map(|d| d.device_id).collect();
-    // A has an enabled linked share; B's only share is paused; C is linked to nothing.
     assert_eq!(ids, vec![A]);
 }
 
@@ -282,7 +278,6 @@ fn test_sanitize_legacy_unpaired_peers_unlinks_legacy_names_once() {
         ],
     );
     assert!(s.sanitize_legacy_unpaired_peers());
-    // "Syncthing Peer (x)" is not one of the legacy names: it stays linked.
     assert_eq!(s.unpaired_lan_peers, vec![A, B]);
     assert_eq!(s.shares[0].shared_devices, vec![C]);
     assert!(!s.sanitize_legacy_unpaired_peers(), "nothing left to clean");

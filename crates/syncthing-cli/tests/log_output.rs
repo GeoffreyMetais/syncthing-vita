@@ -1,12 +1,8 @@
-//! Daemon output: control characters from peers are neutralized, and every line carries a
-//! UTC `HH:MM:SS` timestamp.
-
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use syncthing_cli::daemon::log::{log, printable, timestamp};
 
-/// Environment variable telling the re-executed test binary to print a line with [`log`].
 const CHILD_ENV: &str = "SYNCTHING_CLI_LOG_CHILD";
 
 #[test]
@@ -44,8 +40,6 @@ fn timestamp_is_hh_mm_ss_of_the_current_utc_time() {
     let (hh, mm, ss) = (field(0..2), field(3..5), field(6..8));
     assert!(hh < 24 && mm < 60 && ss < 60, "{text:?}");
 
-    // Compare with the clock read right after: the value must be the current UTC time
-    // (a little tolerance for the time between the two reads, and the day wrap-around).
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("clock after 1970")
@@ -59,7 +53,6 @@ fn timestamp_is_hh_mm_ss_of_the_current_utc_time() {
     );
 }
 
-/// Runs this binary again with [`CHILD_ENV`] set and returns what it printed on stdout.
 fn child_stdout() -> String {
     let output = Command::new(std::env::current_exe().expect("test binary"))
         .args(["--exact", "child_entry", "--nocapture", "--test-threads=1"])
@@ -70,7 +63,6 @@ fn child_stdout() -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-/// The child half: prints one line through [`log`] when re-executed with [`CHILD_ENV`].
 #[test]
 fn child_entry() {
     if std::env::var(CHILD_ENV).is_ok() {

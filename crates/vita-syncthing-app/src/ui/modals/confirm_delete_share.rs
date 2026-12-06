@@ -1,5 +1,3 @@
-//! Modal Dialog: Confirmation before deleting a share (`Square` on the `Overview` share list).
-
 use super::confirm_frame::{draw_confirm_frame, draw_confirm_lines, ConfirmFrame, CONFIRM_PAD_X};
 use crate::domain::interaction::HitMap;
 use crate::domain::AppState;
@@ -7,7 +5,6 @@ use crate::ui::gfx::{with_alpha, FontWeight, Gfx, Icon};
 use crate::ui::i18n;
 use crate::ui::theme::UiTheme;
 
-/// Renders the `ConfirmDeleteShare` modal for `shares[share_idx]`.
 pub fn render_confirm_delete_share_modal(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -16,7 +13,6 @@ pub fn render_confirm_delete_share_modal(
     hits: &mut HitMap,
 ) {
     let s = i18n::strings(state.language);
-    // Wide enough for the longest subtitle (Spanish) next to the icon.
     let w = 620;
     let frame = ConfirmFrame {
         size: (w, 236),

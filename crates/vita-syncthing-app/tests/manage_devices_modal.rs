@@ -1,7 +1,3 @@
-//! `ManageDevices` modal input (`modal_input/manage_devices.rs`): device row cursor and touch,
-//! device linking, closing with discard of a share still without a device, the pad shortcuts
-//! (`Square`, `R`, `Select`, `L`, `Start`, `Triangle`) and the LAN scan without known devices.
-
 mod common;
 
 use common::{press, rect_of, tap, tap_rect, temp_test_dir};
@@ -16,8 +12,6 @@ use vita_syncthing_app::infrastructure::{
 const MAC: DeviceId = DeviceId([0x51; 32]);
 const NAS: DeviceId = DeviceId([0x52; 32]);
 
-/// One share `Saves` (index 0) and two known devices, neither linked yet. The modal is open on
-/// the share with the first device row selected.
 fn setup(name: &str) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);
@@ -241,7 +235,6 @@ fn test_touching_the_dialog_body_does_nothing_and_outside_closes_it() {
     assert!(!linked(&state, MAC) && !linked(&state, NAS));
     assert!(matches!(state.modal, ModalDialog::ManageDevices { .. }));
 
-    // A touch outside the card closes the dialog like `Circle` (new shares are checked).
     tap(&mut state, &repo, 5, 5);
     assert_eq!(state.modal, ModalDialog::None);
     let _ = std::fs::remove_dir_all(&dir);

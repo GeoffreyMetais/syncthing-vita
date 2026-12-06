@@ -1,6 +1,3 @@
-//! Revert of local changes in a receive-only folder: local-only entries are removed, modified
-//! entries lose their local version, and the number of reverted entries is reported.
-
 mod common;
 
 use std::fs;
@@ -33,8 +30,6 @@ fn test_revert_removes_local_only_files_and_reports_them() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A local-only entry that is already gone from disk (its parent is a dangling link, so the
-/// scan cannot inspect it) still counts as reverted: nothing is left to remove.
 #[cfg(unix)]
 #[test]
 fn test_revert_counts_local_entries_already_gone_from_disk() {
@@ -56,8 +51,6 @@ fn test_revert_counts_local_entries_already_gone_from_disk() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A file the peer also has, edited locally, keeps its content on disk; its local version is
-/// reset so the peer's version is pulled.
 #[test]
 fn test_revert_resets_the_version_of_a_modified_shared_file() {
     let dir = common::fresh_temp_dir("revert_modified");

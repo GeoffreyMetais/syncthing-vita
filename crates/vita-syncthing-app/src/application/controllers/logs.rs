@@ -1,20 +1,14 @@
-//! Log viewer controller: scrolling of the full-screen protocol log and execution of its
-//! `UiAction`s. The elements are declared by `ui/screens/logs.rs`.
-
 use crate::domain::defaults::LOG_HISTORY_MAX_LINES;
 use crate::domain::{AppState, LogScope, LogView, UiAction, LOG_VIEW_PAGE};
 use crate::infrastructure::{
     ConfigRepository, BTN_CROSS, BTN_DOWN, BTN_L, BTN_LEFT, BTN_R, BTN_RIGHT, BTN_UP,
 };
 
-/// Buttons scrolling the viewer; they are removed from the frame once handled.
 const SCROLL_BUTTONS: u32 = BTN_UP | BTN_DOWN | BTN_LEFT | BTN_RIGHT | BTN_L | BTN_R | BTN_CROSS;
 
 pub struct LogsController;
 
 impl LogsController {
-    /// Scrolls the open viewer: `Up` / `Down` one line, `Left` / `Right` and `L` / `R` one
-    /// page. Clears the handled buttons from `pressed` (`Cross` does nothing here).
     pub fn scroll(state: &mut AppState, pressed: &mut u32) {
         let buttons = *pressed & SCROLL_BUTTONS;
         *pressed &= !SCROLL_BUTTONS;
@@ -36,7 +30,6 @@ impl LogsController {
         }
     }
 
-    /// Scrolls the open viewer by `lines` (touch drag; positive: towards newer lines).
     pub fn drag_scroll(state: &mut AppState, lines: i32) {
         let total = Self::line_count(state);
         let Some(view) = state.log_view.as_mut() else {
@@ -50,7 +43,6 @@ impl LogsController {
         }
     }
 
-    /// Executes a log viewer action (`OpenLogs` comes from the `Settings` log card).
     pub fn apply(state: &mut AppState, repo: &ConfigRepository, action: UiAction) {
         if action == UiAction::OpenLogs {
             state.log_view = Some(LogView::new());

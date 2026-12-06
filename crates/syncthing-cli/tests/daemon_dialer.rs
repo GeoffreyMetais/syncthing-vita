@@ -1,6 +1,3 @@
-//! The dialer of a configured device: what it logs when it knows no address or cannot connect,
-//! and when it asks Global Discovery for the device's addresses.
-
 mod common;
 
 use std::time::Duration;
@@ -13,16 +10,12 @@ use common::servers::{
 };
 use common::{free_port, temp_home, valid_device_id, Cli};
 
-/// Requests received by a test server.
 type RequestLog = std::sync::Arc<std::sync::Mutex<Vec<HttpRequest>>>;
 
-/// A closed loopback port: connecting to it is refused at once.
 fn closed_address() -> String {
     format!("tcp://127.0.0.1:{}", free_port())
 }
 
-/// A Global Discovery lookup stand-in answering every query with `addresses`. Returns its URL
-/// and the request log.
 fn lookup_server(addresses: &[String]) -> (String, RequestLog) {
     let identity = DeviceIdentity::from_seed(&[0x71; 32]).expect("server identity");
     let body = format!(
@@ -74,7 +67,6 @@ fn dialer_reports_a_failed_connection_with_its_endpoint() {
 
     let expected = format!("Cannot sync with laptop at {endpoint}:");
     daemon.wait_for_log_line(&expected, Duration::from_secs(10));
-    // The same error is not repeated while it stays the same.
     std::thread::sleep(Duration::from_millis(1500));
     let count = daemon
         .stdout_lines()
@@ -107,7 +99,6 @@ fn dialer_looks_a_device_up_once_per_interval_not_on_every_poll() {
     isolate_proxy_env();
     let home = temp_home("dialer-lookup-interval");
     let laptop = valid_device_id(104);
-    // Nothing is found: the dialer polls for an address every two seconds.
     let (lookup, log) = lookup_server(&[]);
     save_peer_config(&home, &laptop, &["dynamic"], &[], &[lookup]);
     let daemon =
@@ -152,8 +143,6 @@ fn dialer_does_not_look_devices_up_without_global_discovery() {
     );
 }
 
-/// A connection that fails is dialed again after the error delay (about ten seconds): the test
-/// waits for the second attempt, which takes that long.
 #[test]
 fn dialer_dials_again_after_a_failed_connection() {
     isolate_proxy_env();
@@ -161,7 +150,6 @@ fn dialer_dials_again_after_a_failed_connection() {
     let laptop = valid_device_id(106);
     let attempts = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = std::sync::Arc::clone(&attempts);
-    // Accepts each connection and hangs up at once: the TLS handshake fails.
     let port = spawn_tcp_service(move |tcp| {
         counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         drop(tcp);

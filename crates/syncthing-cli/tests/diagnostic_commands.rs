@@ -1,6 +1,3 @@
-//! The diagnostic commands `discover`, `lookup` and `relays`, run as the real binary. Global
-//! Discovery and the relay pool are local HTTPS stand-ins; no Internet is reached.
-
 mod common;
 
 use std::net::UdpSocket;
@@ -14,7 +11,6 @@ use syncthing_core::{Announce, DeviceIdentity, DISCOVERY_PORT};
 use common::servers::{https_url, isolate_proxy_env, spawn_https_service, HttpReply};
 use common::{free_port, temp_home, valid_device_id};
 
-/// Runs `syncthing-cli --home <home> <args>` to completion, with the proxy variables removed.
 fn run_cli(home: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_syncthing-cli"))
         .arg("--home")
@@ -37,7 +33,6 @@ fn stderr_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
-/// Writes a configuration whose only non-default fields are `edit`'s.
 fn configure(home: &Path, edit: impl FnOnce(&mut syncthing_cli::config::Config)) {
     let mut config = load_config(home).expect("load configuration");
     edit(&mut config);
@@ -52,7 +47,6 @@ fn peer(id: &str, name: &str) -> DeviceConfig {
     }
 }
 
-/// An announcement of `id` at `addresses`, as another device would broadcast it.
 fn announce_packet(id: &str, addresses: &[&str]) -> Vec<u8> {
     Announce {
         id: syncthing_core::DeviceId::parse_user_id(id).expect("valid device ID"),
@@ -62,8 +56,6 @@ fn announce_packet(id: &str, addresses: &[&str]) -> Vec<u8> {
     .encode_packet()
 }
 
-/// Runs `discover --seconds <seconds>` while `packets` are sent to it on loopback, and returns
-/// its output and how long it ran.
 fn discover_while_sending(home: &Path, seconds: u64, packets: &[Vec<u8>]) -> (Output, Duration) {
     let started = Instant::now();
     let child = Command::new(env!("CARGO_BIN_EXE_syncthing-cli"))
@@ -74,8 +66,6 @@ fn discover_while_sending(home: &Path, seconds: u64, packets: &[Vec<u8>]) -> (Ou
         .stderr(std::process::Stdio::piped())
         .spawn()
         .expect("spawn discover");
-    // The sender keeps announcing until the command ends (the command binds the port
-    // after its start-up, so the first packets may come too early to be heard).
     let sender = UdpSocket::bind("127.0.0.1:0").expect("bind sender");
     let until = Instant::now() + Duration::from_secs(seconds) + Duration::from_millis(800);
     let target = format!("127.0.0.1:{DISCOVERY_PORT}");
@@ -129,12 +119,10 @@ fn discover_names_configured_devices_and_lists_each_device_once() {
     let stranger_line = format!("{stranger}  tcp://127.0.0.1:22001  (not configured)");
     assert!(stdout.contains(&laptop_line), "stdout: {stdout}");
     assert!(stdout.contains(&stranger_line), "stdout: {stdout}");
-    // Repeated announcements are listed once.
     assert_eq!(stdout.matches(&laptop).count(), 1, "stdout: {stdout}");
     assert!(!stdout.contains("No device found."), "stdout: {stdout}");
 }
 
-/// A Global Discovery stand-in that knows `known` at two endpoints and no other device.
 fn lookup_server(known: &str, relay_id: &str) -> (u16, DeviceIdentity) {
     let identity = DeviceIdentity::from_seed(&[0x61; 32]).expect("server identity");
     let known = known.to_owned();

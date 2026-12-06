@@ -1,8 +1,3 @@
-//! Unified PS Vita input hardware driver:
-//! - Gamepad & analog sticks (`SceCtrl`: D-Pad, Cross, Circle, Square, Triangle, L, R, Select, Start)
-//! - Front touchscreen (`SceTouch`: coordinate scaling `1920x1088` -> `960x544` and tap/press detection)
-//! - Native PS Vita System Keyboard (`SceIme`: `sceImeOpen`, `sceImeUpdate`, `sceImeClose` via `SCE_SYSMODULE_IME`)
-
 #[allow(dead_code)]
 pub const BTN_SELECT: u32 = 0x0000_0001;
 #[allow(dead_code)]
@@ -181,47 +176,28 @@ mod input_ffi {
     }
 }
 
-/// Vertical finger movement of a touch drag on this frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TouchDrag {
-    /// Where the finger first touched the screen (selects the scrolled list).
     pub start: (usize, usize),
-    /// Vertical distance from `start` in pixels (negative: the finger moved up).
     pub total_dy: i32,
-    /// True on the first frame of the drag.
     pub started: bool,
 }
 
-/// Input state sampled on each frame (60 Hz).
 #[derive(Debug, Clone, Default)]
 pub struct InputFrame {
-    /// Buttons pressed on this frame (rising edge, plus the repeats of a held `Up` / `Down`
-    /// added by `application::InputGestures`).
     pub pressed: u32,
-    /// Buttons held down on this frame.
     pub held: u32,
-    /// Screen coordinates (`0..960`, `0..544`) of a touch tap: a finger lifted without
-    /// dragging (recognized by `application::InputGestures` from `touch_down` / `touch_pos`).
     pub touch_tap: Option<(usize, usize)>,
-    /// Screen coordinates of a new touch contact on this frame (hardware driver).
     pub touch_down: Option<(usize, usize)>,
-    /// Screen coordinates (`0..960`, `0..544`) of active touch contact.
     pub touch_pos: Option<(usize, usize)>,
-    /// Touch drag in progress (recognized by `application::InputGestures`).
     pub touch_drag: Option<TouchDrag>,
-    /// Updated text from the native PS Vita System Keyboard (`SceIme`), if active.
     pub ime_text: Option<String>,
-    /// True if the user pressed Enter/Confirm on the PS Vita System Keyboard (`SceIme`).
     pub ime_submitted: bool,
-    /// True if the user closed/canceled the PS Vita System Keyboard (`SceIme`).
     pub ime_canceled: bool,
-    /// True if any activity (button, stick, touch, or IME) occurred on this frame.
     pub any_activity: bool,
 }
 
 impl InputFrame {
-    /// True if this input can change what is displayed (a press, a tap or system keyboard
-    /// events). A held button or a resting finger keeps `any_activity` set but changes nothing.
     pub fn changes_view(&self) -> bool {
         self.pressed != 0
             || self.touch_tap.is_some()
@@ -328,8 +304,6 @@ impl VitaInput {
         }
     }
 
-    /// Opens the native PS Vita System Keyboard (`sceImeOpen`) pre-filled with `initial_text`.
-    /// Returns `true` if the system keyboard overlay was opened on screen.
     pub fn open_ime(&mut self, initial_text: &str) -> bool {
         #[cfg(target_os = "vita")]
         unsafe {
@@ -386,7 +360,6 @@ impl VitaInput {
         }
     }
 
-    /// Closes the PS Vita System Keyboard if currently open.
     pub fn close_ime(&mut self) {
         #[cfg(target_os = "vita")]
         if self.ime_open {
@@ -422,7 +395,6 @@ impl VitaInput {
             let mut buttons = 0u32;
             if sceCtrlPeekBufferPositive(0, &mut pad, 1) >= 0 {
                 buttons = pad.buttons;
-                // Also convert definite left analog stick deflection into D-Pad events
                 if pad.ly < 50 {
                     buttons |= BTN_UP;
                 } else if pad.ly > 205 {
@@ -435,8 +407,6 @@ impl VitaInput {
                 }
             }
 
-            // When the native PS Vita System Keyboard (`SceIme`) is active, pump `sceImeUpdate()`
-            // and suppress underlying app button/touch presses so the OS keyboard owns input.
             if self.ime_open {
                 let update_rc = sceImeUpdate();
                 let ime_text = if self.ime_state.text_updated {

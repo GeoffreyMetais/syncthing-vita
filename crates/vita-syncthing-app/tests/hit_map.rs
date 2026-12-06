@@ -1,5 +1,3 @@
-//! `HitMap`: touch, focus and face-button resolution of the elements declared by a frame.
-
 use vita_syncthing_app::domain::{
     ActiveTab, FocusSlot, HitMap, Hotspot, PadKey, Rect, ScrollArea, ScrollTarget, ShortcutKey,
     UiAction,
@@ -49,7 +47,6 @@ fn test_action_at_returns_the_element_under_the_touch() {
 
 #[test]
 fn test_action_at_prefers_the_topmost_overlapping_element() {
-    // A button drawn on top of a card: the card is declared first.
     let mut map = HitMap::default();
     map.add(spot(BOX, UiAction::OpenLogs, None, None));
     map.add(spot(
@@ -101,9 +98,7 @@ fn test_scroll_area_at_returns_topmost_area_and_respects_bounds() {
         target: ScrollTarget::FilesList,
         step: 3,
     });
-    // Inside both: the last declared one wins.
     assert_eq!(map.scroll_area_at(15, 25).map(|a| a.step), Some(3));
-    // Only inside the first.
     assert_eq!(map.scroll_area_at(50, 40).map(|a| a.step), Some(12));
     assert_eq!(map.scroll_area_at(110, 40), None);
     assert_eq!(map.scroll_areas().len(), 2);
@@ -192,12 +187,10 @@ fn test_shortcut_prefers_the_selected_row_over_page_elements() {
         map.shortcut_action(ShortcutKey::Triangle, Some(0)),
         Some(UiAction::ManageDevices(0))
     );
-    // No selected row: the page-level element answers.
     assert_eq!(
         map.shortcut_action(ShortcutKey::Triangle, None),
         Some(UiAction::NewShare)
     );
-    // A selected row without a Triangle element falls back to the page-level element.
     assert_eq!(
         map.shortcut_action(ShortcutKey::Triangle, Some(7)),
         Some(UiAction::NewShare)
@@ -256,7 +249,6 @@ fn test_shortcut_of_a_header_element_is_page_level() {
         Some(FocusSlot::Header { col: 0 }),
         Some(ShortcutKey::Circle),
     ));
-    // Header elements have no row, so they answer whatever the selected row.
     assert_eq!(
         map.shortcut_action(ShortcutKey::Circle, Some(3)),
         Some(UiAction::ShowDeviceId)
@@ -269,7 +261,6 @@ fn test_shortcut_of_a_header_element_is_page_level() {
 
 #[test]
 fn test_pad_key_and_tab_actions_are_plain_values() {
-    // Actions compare by value: a touch on a `Press` element is the pad button it stands for.
     assert_eq!(
         UiAction::Press(PadKey::Start),
         UiAction::Press(PadKey::Start)

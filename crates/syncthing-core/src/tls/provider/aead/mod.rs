@@ -1,5 +1,3 @@
-//! AEAD cipher adapters for `rustls`.
-
 use aead::Buffer;
 use rustls::crypto::cipher::{BorrowedPayload, PrefixedPayload};
 

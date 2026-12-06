@@ -1,6 +1,3 @@
-//! HTTPS client settings from the environment: proxy variables (in order of precedence) and
-//! the extra trusted CA file. Tests change environment variables, so they run one at a time.
-
 use std::ffi::OsString;
 use std::sync::{Mutex, MutexGuard};
 
@@ -20,7 +17,6 @@ const VARS: [&str; 5] = [
     "SSL_CERT_FILE",
 ];
 
-/// Holds the lock; every variable read by `https_env` is cleared, then `values` are set.
 struct Env {
     _guard: MutexGuard<'static, ()>,
     saved: Vec<(&'static str, Option<OsString>)>,
@@ -78,7 +74,6 @@ fn an_http_proxy_is_used_and_described_without_credentials() {
 
 #[test]
 fn the_proxy_variables_are_read_in_order_of_precedence() {
-    // Each case sets every variable from the first one down to the expected winner.
     let cases: [(&[(&str, &str)], &str, &str, u16); 4] = [
         (
             &[

@@ -1,7 +1,3 @@
-//! `FolderBrowser` (`Files` tab): the rows listed for the browsed directory, the selection kept
-//! across refreshes, walking up to the parent (`sceIo` device roots included), and the rows of
-//! the `CreateNewShare` presets.
-
 mod common;
 
 use common::temp_test_dir;
@@ -25,7 +21,6 @@ fn accepted_target_rows_offer_the_default_folder_of_the_selected_share() {
     state.picker.current_dir = format!("{}/sub", dir);
 
     FolderBrowser::refresh(&mut state, &repo);
-    // The first row keeps the current target; the default folder is the one of the share's ID.
     assert_eq!(state.picker.items[0].path, format!("{}/docs", dir));
     assert!(state
         .picker
@@ -73,7 +68,6 @@ fn refresh_keeps_the_selected_row_when_it_still_exists() {
     assert!(state.picker.items.len() >= 2);
     assert_eq!(state.picker.selected_idx, 1);
 
-    // A selection past the end of the new list goes back to the first row.
     state.picker.selected_idx = 500;
     FolderBrowser::refresh(&mut state, &repo);
     assert_eq!(state.picker.selected_idx, 0);
@@ -87,7 +81,6 @@ fn navigate_up_walks_one_level_then_leaves_the_tab_at_a_device_root() {
     state.picker.mode = PickerMode::AcceptedShareTarget;
     state.active_tab = ActiveTab::FolderPicker;
 
-    // A sceIo-style path: `ux0:data` -> `ux0:`, then `ux0:` is a root.
     state.picker.current_dir = "ux0:data".to_owned();
     state.picker.selected_idx = 3;
     FolderBrowser::navigate_up(&mut state, &repo);
@@ -98,7 +91,6 @@ fn navigate_up_walks_one_level_then_leaves_the_tab_at_a_device_root() {
     assert_eq!(state.active_tab, ActiveTab::Dashboard);
     assert_eq!(state.picker.current_dir, "ux0:");
 
-    // A POSIX path: `/home` -> `/`, and `/` is a root too.
     state.active_tab = ActiveTab::FolderPicker;
     state.picker.current_dir = "/home".to_owned();
     FolderBrowser::navigate_up(&mut state, &repo);
@@ -108,7 +100,6 @@ fn navigate_up_walks_one_level_then_leaves_the_tab_at_a_device_root() {
     assert_eq!(state.active_tab, ActiveTab::Dashboard);
     assert_eq!(state.picker.current_dir, "/");
 
-    // A trailing slash does not change the parent.
     state.active_tab = ActiveTab::FolderPicker;
     state.picker.current_dir = "/home/".to_owned();
     FolderBrowser::navigate_up(&mut state, &repo);
@@ -122,7 +113,6 @@ fn create_new_share_root_lists_only_the_presets_not_shared_yet() {
     let (dir, repo, mut state) = setup("browser-presets");
     state.picker.mode = PickerMode::CreateNewShare;
     state.picker.current_dir = "ux0:".to_owned();
-    // `screenshots` is already shared (same folder ID): its preset row must disappear.
     ShareService::create_share(
         &mut state,
         &repo,
@@ -146,7 +136,6 @@ fn create_new_share_root_lists_only_the_presets_not_shared_yet() {
         .all(|i| i.template.is_none() || i.path != "ux0:picture/SCREENSHOT"));
     assert!(state.picker.items.iter().all(|i| i.is_preset));
 
-    // Inside a subdirectory the presets are not offered.
     state.picker.current_dir = format!("{}/inside", dir);
     FolderBrowser::refresh(&mut state, &repo);
     assert!(state.picker.items.iter().all(|i| i.template.is_none()));
@@ -173,7 +162,6 @@ fn a_folder_already_targeted_by_another_share_is_marked_shared() {
         .expect("subfolder listed");
     assert!(music.is_shared);
 
-    // The selected share may keep its own folder.
     state.selected_share_idx = 0;
     state.picker.mode = PickerMode::AcceptedShareTarget;
     FolderBrowser::refresh(&mut state, &repo);

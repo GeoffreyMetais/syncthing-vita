@@ -1,6 +1,3 @@
-//! QR code device pairing (`QrScanFlow`): turns rear-camera scanner events into a new device,
-//! reusing the `AddDeviceById` confirmation (same validation, linking and toasts).
-
 use syncthing_core::DeviceId;
 
 use crate::application::modal_input::confirm_add_device;
@@ -11,7 +8,6 @@ use crate::infrastructure::{ConfigRepository, QrScanEvent};
 pub struct QrScanFlow;
 
 impl QrScanFlow {
-    /// Opens the QR scanner modal (the composition root starts the camera while it is open).
     pub fn open(state: &mut AppState, return_share_idx: Option<usize>) {
         state.ime_active = false;
         state.qr_preview.clear();
@@ -19,7 +15,6 @@ impl QrScanFlow {
         state.modal = ModalDialog::ScanDeviceQr { return_share_idx };
     }
 
-    /// Closes the scanner and goes back to the `AddDeviceById` modal.
     pub fn close(state: &mut AppState, return_share_idx: Option<usize>) {
         state.qr_preview.clear();
         state.modal = ModalDialog::AddDeviceById {
@@ -28,7 +23,6 @@ impl QrScanFlow {
         };
     }
 
-    /// Handles one scanner event while `ModalDialog::ScanDeviceQr` is open.
     pub fn handle_event(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -47,7 +41,6 @@ impl QrScanFlow {
                     state.device_id_input = device_id;
                     let cmd = confirm_add_device(state, repo, return_share_idx);
                     if state.is_scanning_qr() {
-                        // Rejected (e.g. own ID): fall back to the form showing the scanned ID
                         Self::close(state, return_share_idx);
                     } else {
                         state.qr_preview.clear();
@@ -63,10 +56,6 @@ impl QrScanFlow {
     }
 }
 
-/// Extracts a full Syncthing Device ID from a QR code payload: either the whole text (as shown
-/// by the Syncthing GUI) or the first ID-like token of a longer text / URL.
-/// Returns the canonical `XXXXXXX-XXXXXXX-...` form, or `None` for anything else (short IDs
-/// are rejected: a random 7-letter word would otherwise be accepted).
 pub fn extract_device_id(payload: &str) -> Option<String> {
     let whole = payload.trim();
     let tokens = whole.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'));

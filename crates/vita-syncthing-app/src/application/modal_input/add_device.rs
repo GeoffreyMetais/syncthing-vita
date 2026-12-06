@@ -1,6 +1,3 @@
-//! `AddDeviceById` modal input: system keyboard, virtual keypad, QR scanner entry and device
-//! confirmation.
-
 use super::ModalTouch;
 use crate::application::{DeviceRegistry, QrScanFlow, ShareService, UserCommand};
 use crate::domain::{AppState, ModalDialog, UiText, ADD_DEVICE_KEYPAD};
@@ -9,7 +6,6 @@ use crate::infrastructure::{
     BTN_SQUARE, BTN_START, BTN_TRIANGLE, BTN_UP,
 };
 
-/// Handles input in the `AddDeviceById` modal.
 pub fn handle(
     state: &mut AppState,
     repo: &ConfigRepository,
@@ -18,7 +14,6 @@ pub fn handle(
     return_share_idx: Option<usize>,
     mut keypad_idx: usize,
 ) -> UserCommand {
-    // 1. Live events from the native PS Vita System Keyboard (`SceIme`)
     if let Some(ime_str) = input.ime_text {
         state.device_id_input = ime_str.trim().to_uppercase();
     }
@@ -31,7 +26,6 @@ pub fn handle(
         return UserCommand::None;
     }
 
-    // 2. Gamepad actions when the OS keyboard overlay is closed
     if (input.pressed & BTN_TRIANGLE) != 0 {
         state.fallback_keypad_visible = !state.fallback_keypad_visible;
         return UserCommand::None;
@@ -51,7 +45,6 @@ pub fn handle(
         state.device_id_input.pop();
     }
 
-    // 9x4 Keypad navigation (only while the virtual keyboard is shown)
     let keypad = state.fallback_keypad_visible;
     let pressed = if keypad { input.pressed } else { 0 };
     if (pressed & BTN_LEFT) != 0 && !keypad_idx.is_multiple_of(9) {

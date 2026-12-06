@@ -1,5 +1,3 @@
-//! Pre-authentication `Hello` handshake message.
-
 use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -18,7 +16,6 @@ fn next_hello_timestamp_ns() -> i64 {
     now_ns.saturating_add(seq)
 }
 
-/// `Hello` message exchanged at the start of a BEP connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepHello {
     pub device_name: String,
@@ -29,8 +26,6 @@ pub struct BepHello {
 }
 
 impl BepHello {
-    /// The `Hello` of a device named `device_name`, running the client `client_name` at
-    /// `client_version`, that supports the default number of connections.
     pub fn new(device_name: &str, client_name: &str, client_version: &str) -> Self {
         Self {
             device_name: device_name.to_owned(),

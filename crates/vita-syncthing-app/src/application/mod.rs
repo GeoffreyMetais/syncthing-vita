@@ -1,6 +1,3 @@
-//! Application Layer: Use cases (`ShareService`, `ShareCreation`, `FolderOfferService`), QR code pairing (`QrScanFlow`), background worker event coordinator
-//! (`SyncCoordinator`), and user input presenter/controller (`InputController`).
-
 pub mod controllers;
 pub mod device_offers;
 pub mod device_registry;

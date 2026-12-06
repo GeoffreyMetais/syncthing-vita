@@ -1,5 +1,3 @@
-//! Global Discovery announcements: the direct address (once listening) and the relay URIs.
-
 mod common;
 
 use syncthing_cli::config::Config;

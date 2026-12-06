@@ -1,6 +1,3 @@
-//! What the daemon's threads share: identity, folders, configured devices, the addresses
-//! learnt by discovery and which devices are connected.
-
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -19,13 +16,10 @@ use super::timing::{KEEPALIVE_INTERVAL, STOP_CHECK_STEP};
 use crate::config::Config;
 use crate::paths::db_dir;
 
-/// Client name sent in our `Hello`.
 pub const CLIENT_NAME: &str = "syncthing-cli";
 
-/// Which network features run (configuration, overridden by `run` flags).
 #[derive(Debug, Clone)]
 pub struct DaemonOptions {
-    /// `None`: do not listen (outgoing connections only).
     pub listen: Option<SocketAddr>,
     pub local_discovery: bool,
     pub global_discovery: bool,
@@ -34,31 +28,22 @@ pub struct DaemonOptions {
     pub lookup_servers: Vec<String>,
     pub relay_pool_url: String,
     pub static_relays: Vec<String>,
-    /// How Global Discovery and the relay pool are reached (proxy, extra roots).
     pub https: HttpsClient,
 }
 
-/// A configured remote device.
 #[derive(Debug, Clone)]
 pub struct KnownPeer {
     pub id: DeviceId,
     pub name: String,
-    /// Configured addresses (`tcp://host:port`, `host:port`; `dynamic` is skipped).
     pub addresses: Vec<String>,
 }
 
-/// Mutable state shared by the threads.
 #[derive(Default)]
 pub struct PeerTable {
-    /// Devices with a session established or being established (one session per device).
     claimed: Vec<DeviceId>,
-    /// Addresses announced on the LAN.
     lan: Vec<(DeviceId, Vec<SocketAddr>)>,
-    /// Endpoints found on Global Discovery.
     global: Vec<(DeviceId, Vec<PeerEndpoint>)>,
-    /// `relay://` URIs we are reachable through.
     relay_uris: Vec<String>,
-    /// Things already reported once (unknown devices, folder offers), bounded.
     reported: ReportMemory,
     pub activity: SyncActivity,
 }
@@ -71,7 +56,6 @@ pub struct DaemonContext {
     pub secondary_inbox: Arc<SecondaryInbox>,
     pub peers: Vec<KnownPeer>,
     pub options: DaemonOptions,
-    /// Port we accept connections on, once listening.
     pub listen_port: Mutex<Option<u16>>,
     table: Mutex<PeerTable>,
 }
@@ -119,7 +103,6 @@ impl DaemonContext {
         self.control.is_stop_requested()
     }
 
-    /// Sleeps up to `duration`; `false` if a stop was requested meanwhile.
     pub fn sleep(&self, duration: Duration) -> bool {
         let mut left = duration;
         while !left.is_zero() {
@@ -137,14 +120,10 @@ impl DaemonContext {
         self.peers.iter().find(|p| p.id == *id)
     }
 
-    /// `true` the first time `detail` is reported about `subject` (to log a recurring
-    /// situation once). `subject` names something configured (see [`ReportMemory::first`]).
     pub fn first_report(&self, subject: &str, detail: &str) -> bool {
         self.table().reported.first(subject, detail)
     }
 
-    /// Logs `message` the first time the unknown device `id` shows up on `channel`; once
-    /// too many unknown devices were reported, logs that no more are, then stays quiet.
     pub fn report_unknown_device(
         &self,
         channel: &'static str,
@@ -163,7 +142,6 @@ impl DaemonContext {
 }
 
 impl PeerTable {
-    /// Reserves the session slot of `id`; `false` if a session already holds it.
     pub fn claim(&mut self, id: DeviceId) -> bool {
         if self.claimed.contains(&id) {
             return false;
@@ -219,8 +197,6 @@ impl PeerTable {
     }
 }
 
-/// Declares the configured folders: where they live, who they are shared with (the only
-/// devices they are ever synchronized with), their type, and that we announce them.
 fn build_storage(home: &Path, config: &Config) -> FsSyncStorage {
     let mut storage = FsSyncStorage::new(db_dir(home));
     storage.set_sync_symlinks(cfg!(unix));

@@ -1,7 +1,3 @@
-//! Full-screen protocol log viewer, opened from the `Settings` log card: this session's lines
-//! or, after `Show All`, the whole `syncthing.log` history. It covers the sidebar so log lines
-//! get the full screen width.
-
 use crate::domain::{
     AppState, HitMap, Hotspot, LogScope, LogView, Rect, ScrollArea, ScrollTarget, UiAction,
     LOG_VIEW_ROWS,
@@ -11,16 +7,11 @@ use crate::ui::i18n;
 use crate::ui::theme::{UiTheme, CONTENT_B};
 use crate::ui::widgets::{draw_card, draw_hint_bar, draw_scrollbar, Hint};
 
-/// Left / right margin of the viewer.
 const MARGIN: i32 = 24;
-/// Top of the log card (below the title).
 const CARD_Y: i32 = 74;
-/// Distance between two log lines.
 const LINE_STEP: i32 = 20;
-/// Font size of the log lines.
 const LINE_SIZE: i32 = 13;
 
-/// Colour of a log line: errors in red, completed syncs and connections in green.
 pub fn log_line_colour(th: &UiTheme, line: &str) -> Color {
     if line.contains("Error") || line.contains("Failed") {
         th.bad
@@ -35,7 +26,6 @@ pub fn log_line_colour(th: &UiTheme, line: &str) -> Color {
     }
 }
 
-/// Renders the log viewer `view` over the whole screen.
 pub fn render_log_screen(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -84,13 +74,11 @@ pub fn render_log_screen(
     let card_w = right - MARGIN;
     let card_h = CONTENT_B - CARD_Y;
     draw_card(gfx, th, MARGIN, CARD_Y, card_w, card_h, false);
-    // Dragging a finger over the list scrolls it line by line (the lines follow the finger).
     hits.add_scroll_area(ScrollArea {
         rect: Rect::new(MARGIN, CARD_Y, card_w, card_h),
         target: ScrollTarget::LogLines,
         step: LINE_STEP,
     });
-    // Touching the upper half of the list pages towards older lines, the lower half newer.
     hits.add(Hotspot {
         rect: Rect::new(MARGIN, CARD_Y, card_w, card_h / 2),
         action: UiAction::ScrollLogsOlder,

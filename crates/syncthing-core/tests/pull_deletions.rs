@@ -1,6 +1,3 @@
-//! Pull planning for deletions, directories and files that need no transfer: remote deletions
-//! (tombstones), directory creation, and which regular files are reported as up to date.
-
 mod common;
 
 use std::fs;
@@ -21,7 +18,6 @@ fn c(id: u64, value: u64) -> BepVersionCounter {
     }
 }
 
-/// Another device's counter, never the Vita's own.
 fn peer(value: u64) -> BepVersionCounter {
     c(0x9A7C, value)
 }
@@ -97,7 +93,6 @@ fn setup(tag: &str) -> (PathBuf, FsSyncStorage, PathBuf) {
     (dir, storage, root)
 }
 
-/// The Vita's current version vector of `name` (scans the folder first).
 fn local_versions(storage: &FsSyncStorage, name: &str) -> Vec<BepVersionCounter> {
     let (index, _) = storage.build_local_index("f", OWN, &[]).unwrap();
     index
@@ -145,8 +140,6 @@ fn test_remote_deletion_of_an_unknown_entry_does_nothing() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A deletion whose file is already gone (its parent is an unreadable entry, so the scan keeps
-/// it) is still recorded: the removal failed because nothing is there.
 #[cfg(unix)]
 #[test]
 fn test_deletion_of_an_already_missing_file_is_recorded() {
@@ -156,7 +149,6 @@ fn test_deletion_of_an_already_missing_file_is_recorded() {
     fs::write(root.join("keep.txt"), b"k").unwrap();
     let local = local_versions(&storage, "x/y");
     fs::remove_dir_all(root.join("x")).unwrap();
-    // A dangling link where the directory was: `x` and everything below it cannot be inspected.
     std::os::unix::fs::symlink(dir.join("missing-target"), root.join("x")).unwrap();
 
     let remote = remote_deleted("x/y", version_merge(&local, &[peer(9)]));
@@ -175,7 +167,6 @@ fn test_directory_creation_is_announced_once() {
     assert!(root.join("newdir").is_dir());
     assert!(plan.applied.iter().any(|m| m == "Created directory newdir"));
 
-    // A directory that is already there is not announced again.
     fs::create_dir_all(root.join("live")).unwrap();
     let local = local_versions(&storage, "live");
     let plan = storage
@@ -187,7 +178,6 @@ fn test_directory_creation_is_announced_once() {
         .unwrap();
     assert!(plan.applied.is_empty(), "{:?}", plan.applied);
 
-    // A directory deleted locally is created again and announced.
     fs::create_dir_all(root.join("old")).unwrap();
     let local = local_versions(&storage, "old");
     fs::remove_dir(root.join("old")).unwrap();
@@ -218,8 +208,6 @@ fn test_directory_that_cannot_be_created_is_neither_announced_nor_stored() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// Only regular files are reported as up to date; directories and tombstones with an equal
-/// version are not files to download nor to keep track of.
 #[test]
 fn test_up_to_date_lists_only_regular_files() {
     let (dir, storage, root) = setup("pull_up_to_date");

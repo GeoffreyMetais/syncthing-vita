@@ -1,6 +1,3 @@
-//! Initial exchange right after `Hello`: the peer's `ClusterConfig` (answered with ours),
-//! followed by its initial `Index` messages.
-
 use std::io;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
@@ -16,29 +13,17 @@ use crate::bep::{
 use crate::tls::polling::try_read_bep_message;
 use crate::tls::BepTlsStream;
 
-/// Total time allowed for the initial exchange.
 const EXCHANGE_WINDOW: Duration = Duration::from_secs(4);
-/// On an inbound session, wait this long for the dialing peer's `ClusterConfig` before
-/// announcing our configured folders first (handles `syncthing-core` dialers that wait for
-/// the server's `ClusterConfig`, without delaying real Syncthing servers that send theirs
-/// immediately after `Hello`).
 const SERVER_AWAIT_PEER_CONFIG: Duration = Duration::from_millis(400);
-/// Poll timeout while waiting for the peer's `ClusterConfig`.
 const AWAIT_CONFIG_POLL: Duration = Duration::from_millis(1600);
-/// Poll timeout while collecting initial `Index` messages.
 const AWAIT_INDEX_POLL: Duration = Duration::from_millis(650);
 
-/// Result of the initial exchange.
 pub enum ClusterExchange {
-    /// `ClusterConfig`s were exchanged; `folders` holds shared folders and remote files.
     Established,
-    /// The peer did not send a `ClusterConfig` (it has not accepted / paired this device yet).
     AwaitingPairing,
-    /// The peer sent `Close` with this reason.
     ClosedByPeer(String),
 }
 
-/// Runs the initial exchange, filling `folders` with the shared folders and the remote files.
 pub fn exchange_cluster_config(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -130,9 +115,6 @@ pub fn exchange_cluster_config(
     })
 }
 
-/// Records the peer's folders that the local configuration shares with it, then adds local
-/// shares explicitly shared with this peer. Every announced folder is still reported through
-/// `ClusterConfigReceived` so the application can ask the user for consent.
 fn accept_peer_cluster_config(
     ctx: &mut SessionContext<'_>,
     folders: &mut FolderSyncState,
@@ -162,8 +144,6 @@ fn accept_peer_cluster_config(
     add_local_folders_shared_with_peer(ctx, folders);
 }
 
-/// Emits [`SyncEvent::DevicesIntroduced`] if the peer is marked as an introducer and its
-/// `ClusterConfig` lists third-party devices on a shared folder that are not yet known locally.
 pub(super) fn emit_introduced_devices(ctx: &mut SessionContext<'_>, folders: &[BepFolder]) {
     let peer_device_id = ctx.peer_device_id;
     if !ctx.storage.is_device_introducer(&peer_device_id) {
@@ -207,7 +187,6 @@ pub(super) fn emit_introduced_devices(ctx: &mut SessionContext<'_>, folders: &[B
     }
 }
 
-/// Adds the local shares explicitly shared with the peer to the session's shared folders.
 fn add_local_folders_shared_with_peer(ctx: &SessionContext<'_>, folders: &mut FolderSyncState) {
     let peer_device_id = ctx.peer_device_id;
     for lf in ctx.storage.local_folders() {
@@ -221,7 +200,6 @@ fn add_local_folders_shared_with_peer(ctx: &SessionContext<'_>, folders: &mut Fo
     }
 }
 
-/// Sends our `ClusterConfig` for the session's shared folders.
 fn send_cluster_config(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -237,9 +215,6 @@ fn send_cluster_config(
     write_bep_message(stream, BepMessageType::ClusterConfig, &config)
 }
 
-/// Local index state of each shared folder from the persisted database, so our single
-/// `ClusterConfig` advertises accurate `index_id` and `max_sequence` values immediately without
-/// running a full disk scan or sending keepalive `Ping`s while the peer is still in `stateInitial`.
 fn initial_folder_states(
     ctx: &SessionContext<'_>,
     folders: &FolderSyncState,

@@ -1,5 +1,3 @@
-//! Asynchronous BEP/1.0 synchronization worker (`1+2` persistent connections per peer & manual pairing).
-
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -29,9 +27,7 @@ use crate::domain::defaults::{
 };
 use crate::domain::{KnownDevice, ShareConfigEntry, ShareMode, UiText};
 
-/// Stack size of threads performing TLS 1.3 / BEP I/O.
 pub(crate) const WORKER_STACK_SIZE: usize = 1536 * 1024;
-/// Stack size of the lightweight non-blocking TCP accept loop (no TLS on this thread).
 const LISTENER_STACK_SIZE: usize = 256 * 1024;
 
 static PROCESS_INSTANCE_ID: OnceLock<i64> = OnceLock::new();
@@ -45,7 +41,6 @@ pub fn process_instance_id() -> i64 {
     })
 }
 
-/// Messages sent by the BEP network threads to the UI thread.
 pub enum WorkerMsg {
     Log(String),
     Progress {
@@ -71,11 +66,6 @@ pub enum WorkerMsg {
     },
 }
 
-/// Builds the TCP addresses advertised in LAN Local Discovery (UDP 21027).
-///
-/// Always advertises an explicit non-loopback local IPv4 address (`tcp://<local_ip>:<port>`)
-/// rather than `tcp://0.0.0.0:<port>`: when a peer runs inside Docker NAT, `0.0.0.0` causes
-/// Syncthing to substitute the Docker bridge gateway IP (e.g. `172.24.0.1`) and dial itself.
 pub fn lan_announce_addresses(
     listen_port: Option<u16>,
     local_ip: Option<std::net::Ipv4Addr>,
@@ -89,13 +79,6 @@ pub fn lan_announce_addresses(
     vec![format!("tcp://{ip}:{port}")]
 }
 
-/// Selects the TCP port to advertise on Global Discovery v2 (if any).
-///
-/// Behind home NAT without an explicit UPnP/NAT-PMP external port mapping, advertising
-/// `tcp://0.0.0.0:22000` causes Global Discovery to publish `<public_ip>:22000`, which is
-/// unreachable or hits another port-forwarded device on the same router. Only advertise a TCP
-/// port on Global Discovery when a real external port mapping exists; otherwise stay reachable
-/// over WAN via the relay URI.
 pub fn global_announce_port(
     listen_port: Option<u16>,
     mapped_external_port: Option<u16>,
@@ -104,7 +87,6 @@ pub fn global_announce_port(
     mapped_external_port.filter(|&p| p != 0)
 }
 
-/// Records newly discovered LAN peers in `discovered_addrs` and notifies the UI thread.
 pub fn publish_discovered_peers(
     peers: &[(SocketAddr, Announce)],
     discovered_addrs: &SharedDiscoveredAddrs,
@@ -139,20 +121,10 @@ pub fn publish_discovered_peers(
     }
 }
 
-/// Waits up to `duration` before the next discovery cycle. Returns early when the UI asks for a
-/// LAN scan (`SyncControl::request_discovery`); `false` if a stop was requested.
 fn wait_for_next_discovery(control: &SyncControl, duration: Duration) -> bool {
     sleep_unless_stopped(control, duration, || control.take_discovery_request())
 }
 
-/// Spawns the full BEP/1.0 worker:
-/// - Incoming TCP listener (`0.0.0.0:22000` with ephemeral fallback) accepting `approved_devices`
-///   and emitting [`WorkerMsg::DeviceOffered`] for unknown peers;
-/// - Permanent Relay Protocol v1 listener & Global Discovery v2 announcer (active even with 0
-///   paired devices so remote peers can reach this PS Vita immediately);
-/// - Continuous UDP 21027 Local Discovery broadcasting our listen address;
-/// - Outgoing persistent `1+2` session loops for `dial_peers`, deduplicated against inbound
-///   sessions via [`SessionClaims`].
 pub fn spawn_sync_worker(
     base_data_dir: &str,
     identity: DeviceIdentity,
@@ -177,7 +149,6 @@ pub fn spawn_sync_worker(
         ));
     };
 
-    // The worker only starts once the previous one has fully stopped (see `worker_slot`).
     let _ = spawn_after_previous("bep_worker", WORKER_STACK_SIZE, on_wait, move || {
         if worker_control.is_stop_requested() {
             return;
@@ -188,8 +159,6 @@ pub fn spawn_sync_worker(
         }
         let repo = ConfigRepository::new(&worker_base_dir);
         for s in &shares_snapshot {
-            // Defence in depth (the folder browser refuses such a target): never synchronize
-            // the app's own data, whatever `shares.cfg` says.
             if repo.is_protected_share_path(&s.target_path) {
                 let _ = tx.send(WorkerMsg::Log(format!(
                     "Share {} not synchronized: {} holds the app's own data.",
@@ -199,8 +168,6 @@ pub fn spawn_sync_worker(
             }
             storage.set_folder_path(&s.folder_id, &s.target_path);
             storage.set_folder_paused(&s.folder_id, !s.enabled);
-            // A read-only share is Syncthing's "Receive Only"; a send-only share never pulls
-            // remote changes.
             storage.set_folder_type(
                 &s.folder_id,
                 match s.mode {
@@ -209,7 +176,6 @@ pub fn spawn_sync_worker(
                     ShareMode::SendOnly => FolderType::SendOnly,
                 },
             );
-            // Authorization: a folder is only synchronized with the devices linked to its share.
             let device_ids = s.shared_devices.clone();
             storage.set_folder_devices(&s.folder_id, device_ids.clone());
             storage.set_folder_label(&s.folder_id, &s.label);
@@ -228,8 +194,6 @@ pub fn spawn_sync_worker(
 
         let our_hello = BepHello::new(DEVICE_NAME, CLIENT_NAME, env!("CARGO_PKG_VERSION"));
 
-        // Bind incoming BEP/1.0 TCP listener so peers on the LAN (or via port-forwarding) can
-        // initiate connections to the Vita.
         let (tcp_listener, listen_port) = match bind_bep_listener(BEP_LISTEN_PORT) {
             Ok((listener, port)) => {
                 let _ = tx.send(WorkerMsg::Log(format!(
@@ -261,7 +225,6 @@ pub fn spawn_sync_worker(
         let initial_lan_done = Arc::new(AtomicBool::new(false));
         let mut child_handles = Vec::new();
 
-        // 1. Incoming TCP listener thread (active even with 0 paired devices).
         if let Some(listener) = tcp_listener {
             let listener_ctx = IncomingListenerContext {
                 identity: identity.clone(),
@@ -289,7 +252,6 @@ pub fn spawn_sync_worker(
             }
         }
 
-        // 2. Permanent Relay Protocol v1 listener thread (active even with 0 paired devices).
         {
             let relay_ctx = RelayListenerContext {
                 identity: identity.clone(),
@@ -316,7 +278,6 @@ pub fn spawn_sync_worker(
             }
         }
 
-        // 3. Global Discovery v2 announcer thread (active even with 0 paired devices).
         {
             let announce_ctx = GlobalAnnouncerContext {
                 identity: identity.clone(),
@@ -339,7 +300,6 @@ pub fn spawn_sync_worker(
             }
         }
 
-        // 4. Outgoing persistent `1+2` session workers for `dial_peers` (up to `MAX_PEER_SESSIONS`).
         if !dial_peers.is_empty() {
             let peer_list: Vec<String> = dial_peers
                 .iter()
@@ -392,7 +352,6 @@ pub fn spawn_sync_worker(
                 }
             }
 
-            // Start Global Discovery v2 lookups immediately in parallel with UDP Local Discovery.
             {
                 let global_peers = dial_peers.clone();
                 let global_ref = Arc::clone(&global_endpoints);
@@ -421,7 +380,6 @@ pub fn spawn_sync_worker(
             }
         }
 
-        // 5. Continuous UDP 21027 Local Discovery (plus first-pass interruptible TCP subnet fallback).
         let mut first_pass = true;
         while !worker_control.is_stop_requested() {
             let discovered_peers =

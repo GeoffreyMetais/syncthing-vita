@@ -1,5 +1,3 @@
-//! Modal Dialog: Display the PS Vita's Syncthing Device ID + scannable QR code.
-
 use qrcodegen::{QrCode, QrCodeEcc};
 
 use crate::domain::interaction::{HitMap, PadKey};
@@ -12,7 +10,6 @@ use crate::ui::widgets::{
     draw_press_button, draw_press_hints, ModalHeader,
 };
 
-/// Modal Dialog 3: Display the PS Vita's Syncthing Device ID + scannable QR code.
 pub fn render_device_id_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let w = 720;
@@ -45,7 +42,6 @@ pub fn render_device_id_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hit
     );
     draw_modal_separator(gfx, th, dx, dy, w, 76);
 
-    // Left Column: Crisp white QR code card (`246 x 246`)
     let qr_box_x = lx;
     let qr_box_y = dy + 94;
     let qr_box_size = 246;
@@ -96,7 +92,6 @@ pub fn render_device_id_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hit
         s.modal_device_id_scan_web,
     );
 
-    // Right Column: Formatted 8-group Syncthing Device ID + Certificate details
     let rx = qr_box_x + qr_box_size + 24;
     let rw = dx + w - 28 - rx;
 
@@ -129,8 +124,6 @@ pub fn render_device_id_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hit
     };
 
     let inner_r = th.card_radius.min(10);
-
-    // Row 1 box (Groups 1..4)
     let box1_y = dy + 120;
     gfx.rrect(rx, box1_y, rw, 50, inner_r, th.accent_bg);
     gfx.rrect_outline(rx, box1_y, rw, 50, inner_r, 1, th.accent);
@@ -154,7 +147,6 @@ pub fn render_device_id_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hit
         &row1,
     );
 
-    // Row 2 box (Groups 5..8)
     let box2_y = dy + 180;
     gfx.rrect(rx, box2_y, rw, 50, inner_r, th.accent_bg);
     gfx.rrect_outline(rx, box2_y, rw, 50, inner_r, 1, th.accent);
@@ -178,7 +170,6 @@ pub fn render_device_id_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hit
         &row2,
     );
 
-    // Device metadata card
     let meta_y = dy + 244;
     gfx.rrect(rx, meta_y, rw, 96, inner_r, th.bg);
     gfx.rrect_outline(rx, meta_y, rw, 96, inner_r, 1, th.border);
@@ -221,7 +212,6 @@ pub fn render_device_id_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hit
         s.modal_device_id_cert_path,
     );
 
-    // Bottom buttons at bottom-right of modal: [R Scan QR] [□ Add remote device] [○ Close]
     let w_add = action_width(gfx, PadButton::Square, s.action_add_remote_device);
     let w_scan = action_width(gfx, PadButton::R, s.action_scan_qr);
     let w_close = action_width(gfx, PadButton::Circle, s.action_close);

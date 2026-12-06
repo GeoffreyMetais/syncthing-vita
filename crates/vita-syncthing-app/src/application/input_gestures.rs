@@ -1,24 +1,12 @@
-//! Input gestures recognized over consecutive VBlanks (`InputGestures`), applied by the main
-//! loop to each polled `InputFrame` before it is handled:
-//! - **Key repeat**: a held `Up` / `Down` repeats after `KEY_REPEAT_DELAY`, every
-//!   `KEY_REPEAT_INTERVAL` (lists scroll while the button is held).
-//! - **Touch tap / drag**: a finger lifted without moving more than `TOUCH_DRAG_THRESHOLD` is
-//!   a tap (`InputFrame::touch_tap`, at the touch-down position); beyond that the touch is a
-//!   drag (`InputFrame::touch_drag`) that scrolls the list under it, and no tap is emitted.
-
 use crate::domain::defaults::{KEY_REPEAT_DELAY, KEY_REPEAT_INTERVAL, TOUCH_DRAG_THRESHOLD};
 use crate::infrastructure::{InputFrame, TouchDrag, BTN_DOWN, BTN_UP};
 
-/// Buttons that repeat while held.
 const REPEATING_BUTTONS: u32 = BTN_UP | BTN_DOWN;
 
-/// Gesture state carried from one VBlank to the next (one `apply` per polled frame).
 #[derive(Debug, Default)]
 pub struct InputGestures {
-    /// Repeating button currently held, and for how many VBlanks.
     held_button: u32,
     held_vblanks: u32,
-    /// Touch in progress: where it started, and whether it became a drag.
     touch_start: Option<(usize, usize)>,
     dragging: bool,
 }
@@ -28,7 +16,6 @@ impl InputGestures {
         Self::default()
     }
 
-    /// Adds the key repeats, taps and drags recognized on this frame to `frame`.
     pub fn apply(&mut self, frame: &mut InputFrame) {
         self.repeat_keys(frame);
         self.track_touch(frame);
@@ -38,7 +25,6 @@ impl InputGestures {
         let newly = frame.pressed & REPEATING_BUTTONS;
         let held = frame.held & REPEATING_BUTTONS;
         if newly != 0 {
-            // A new press restarts the delay (the latest direction wins).
             self.held_button = newly & newly.wrapping_neg();
             self.held_vblanks = 0;
             return;
@@ -80,7 +66,6 @@ impl InputGestures {
                 }
             }
             None => {
-                // Finger lifted: a touch that never dragged is a tap where it started.
                 if !self.dragging && frame.touch_tap.is_none() {
                     frame.touch_tap = Some(start);
                 }

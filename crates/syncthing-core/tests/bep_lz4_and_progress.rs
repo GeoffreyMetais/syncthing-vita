@@ -1,6 +1,3 @@
-//! Unit & integration tests for BEP LZ4 send compression, `BepDeviceCompression`, and
-//! `DownloadProgress` (type 5).
-
 mod common;
 
 use std::io::Cursor;
@@ -33,7 +30,6 @@ fn lz4_roundtrip_repetitive_and_text_and_binary() {
     assert!(compressed_text.len() < text.len());
     assert_eq!(decompress_bep_lz4(&compressed_text).unwrap(), text);
 
-    // Structured binary payload with repeating 64-byte blocks and varied bytes
     let mut binary = Vec::with_capacity(8192);
     for i in 0..128u32 {
         binary.extend_from_slice(&i.to_le_bytes());
@@ -56,7 +52,6 @@ fn lz4_edge_lengths_and_128kib() {
     assert!(c128.len() < exact_128.len());
     assert_eq!(decompress_bep_lz4(&c128).unwrap(), exact_128);
 
-    // 128 KiB block (standard BEP block size) with periodic variations
     let mut block_128k = Vec::with_capacity(BEP_BLOCK_SIZE);
     for i in 0..(BEP_BLOCK_SIZE / 32) {
         block_128k.extend_from_slice(&(i as u32 % 16).to_be_bytes());
@@ -69,7 +64,6 @@ fn lz4_edge_lengths_and_128kib() {
 
 #[test]
 fn lz4_incompressible_data_returns_none() {
-    // Deterministic xorshift32 pseudo-random bytes (high entropy, incompressible)
     let mut rng = 0x1234_5678u32;
     let mut data = Vec::with_capacity(4096);
     for _ in 0..4096 {
@@ -87,7 +81,6 @@ fn write_bep_message_compressed_selects_lz4_or_none_and_roundtrips() {
     let mut buf = Vec::new();
     write_bep_message_compressed(&mut buf, BepMessageType::Index, &compressible).unwrap();
 
-    // Verify wire header uses BepCompression::Lz4
     let hdr_len = u16::from_be_bytes([buf[0], buf[1]]) as usize;
     let hdr = BepHeader::decode(&buf[2..2 + hdr_len]).unwrap();
     assert_eq!(hdr.msg_type, BepMessageType::Index);
@@ -97,7 +90,6 @@ fn write_bep_message_compressed_selects_lz4_or_none_and_roundtrips() {
     assert_eq!(msg_type, BepMessageType::Index);
     assert_eq!(decoded, compressible);
 
-    // Small payload (< 128 bytes) falls back cleanly to BepCompression::None
     let small = b"short-index-payload".to_vec();
     let mut small_buf = Vec::new();
     write_bep_message_compressed(&mut small_buf, BepMessageType::IndexUpdate, &small).unwrap();
@@ -111,7 +103,6 @@ fn write_bep_message_compressed_selects_lz4_or_none_and_roundtrips() {
     assert_eq!(msg_type, BepMessageType::IndexUpdate);
     assert_eq!(decoded, small);
 
-    // High-entropy payload (>= 128 bytes) falls back cleanly to BepCompression::None
     let mut rng = 0xCAFE_BABEu32;
     let mut random = Vec::with_capacity(512);
     for _ in 0..512 {
@@ -157,7 +148,6 @@ fn download_progress_update_and_forget_roundtrip() {
     let decoded = BepDownloadProgress::decode(&encoded).expect("decode Update");
     assert_eq!(decoded, update_msg);
 
-    // Check that field 4 inside the FileDownloadProgressUpdate uses packed wire type 2
     let updates_slice = WireIter::new(&encoded)
         .map(Result::unwrap)
         .find(|(f, w, _)| *f == 2 && *w == 2)
@@ -219,14 +209,12 @@ fn cluster_config_device_compression_roundtrip() {
         );
     }
 
-    // Unknown peer defaults to Metadata
     let default_encoded = BepClusterConfig::encode_for_peers(&folders, own, "vita", peer);
     assert_eq!(
         BepClusterConfig::decode_peer_compression(&default_encoded, &DeviceId([0xCC; 32])),
         BepDeviceCompression::Metadata
     );
 
-    // Verify field 4 varint value inside encoded device entry for Always (= 2)
     let always_encoded = BepClusterConfig::encode_for_peers_with_compression(
         &folders,
         own,
@@ -256,7 +244,6 @@ fn live_session_compressed_index_and_multiblock_download_progress() {
     let dir = fresh_temp_dir("p2_1_live_lz4_progress");
     let folder_dir = dir.join("shared");
     std::fs::create_dir_all(&folder_dir).unwrap();
-    // Create local files so the device's outgoing Index is > 128 bytes and compressible
     for i in 0..8 {
         std::fs::write(
             folder_dir.join(format!("local_repetitive_{i:02}.txt")),
@@ -266,7 +253,6 @@ fn live_session_compressed_index_and_multiblock_download_progress() {
     }
 
     let own = device_under_test();
-    // 10 blocks of 128 KiB -> triggers Update after 8 blocks and Forget on completion
     let multi_block_size = 10 * BEP_BLOCK_SIZE;
     let remote_content = vec![0x5Au8; multi_block_size];
     let peer_content = remote_content.clone();
@@ -277,7 +263,6 @@ fn live_session_compressed_index_and_multiblock_download_progress() {
             conn.file_in_blocks("shared", "big_file.bin", &peer_content, 1, BEP_BLOCK_SIZE);
         conn.send_index("shared", vec![remote_file], false);
 
-        // Serve blocks while collecting DownloadProgress and the device's Index
         conn.serve_until_idle(Duration::from_millis(800));
     });
 
@@ -294,17 +279,14 @@ fn live_session_compressed_index_and_multiblock_download_progress() {
     run_session(&peer, &storage, &hello_under_test(1), None, |_| {}).expect("sync session");
     let received = peer.join();
 
-    // Multi-block file downloaded intact
     assert_eq!(
         std::fs::read(folder_dir.join("big_file.bin")).unwrap(),
         remote_content
     );
 
-    // Local Index was published and decoded cleanly (compressed on wire, decompressed by FakePeer)
     let sent_indexes = payloads(&received, BepMessageType::Index);
     assert!(!sent_indexes.is_empty(), "expected local Index message");
 
-    // DownloadProgress messages: at least one Update (8 blocks) and one Forget (on completion)
     let progress_payloads = payloads(&received, BepMessageType::DownloadProgress);
     assert!(
         progress_payloads.len() >= 2,

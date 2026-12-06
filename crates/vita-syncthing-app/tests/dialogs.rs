@@ -1,6 +1,3 @@
-//! Simple dialogs (`modal_input/dialogs.rs`): `ConfirmQuit` (buttons and touch targets) and
-//! `ConfirmDeleteShare`.
-
 mod common;
 
 use common::{press, rects_of, tap, tap_rect, temp_test_dir};
@@ -16,11 +13,9 @@ fn test_start_opens_quit_dialog_and_cross_quits() {
     let repo = ConfigRepository::new(&dir);
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
 
-    // Pressing START opens ConfirmQuit modal instead of quitting immediately
     assert_eq!(press(&mut state, &repo, BTN_START), UserCommand::None);
     assert_eq!(state.modal, ModalDialog::ConfirmQuit);
 
-    // Pressing CROSS inside ConfirmQuit returns UserCommand::QuitApp
     assert_eq!(press(&mut state, &repo, BTN_CROSS), UserCommand::QuitApp);
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -32,7 +27,6 @@ fn test_confirm_quit_touch_targets() {
     let repo = ConfigRepository::new(&dir);
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
 
-    // The `Quit App` button and its hint both quit.
     state.modal = ModalDialog::ConfirmQuit;
     let quit = rects_of(&mut state, UiAction::Press(PadKey::Cross));
     assert_eq!(quit.len(), 2, "the dialog button and the hint");
@@ -41,7 +35,6 @@ fn test_confirm_quit_touch_targets() {
         assert_eq!(tap_rect(&mut state, &repo, rect), UserCommand::QuitApp);
     }
 
-    // Touching the dialog body or outside it cancels instead of quitting.
     for (x, y) in [(480, 200), (10, 10)] {
         state.modal = ModalDialog::ConfirmQuit;
         assert_eq!(tap(&mut state, &repo, x, y), UserCommand::None);
@@ -57,7 +50,6 @@ fn test_square_on_overview_asks_confirmation_before_deleting() {
     ShareService::create_share(&mut state, &repo, "a", "Share A", &format!("{}/a", dir));
     state.active_tab = ActiveTab::Dashboard;
 
-    // Square opens the confirmation; Circle cancels without deleting
     press(&mut state, &repo, BTN_SQUARE);
     assert_eq!(
         state.modal,
@@ -67,13 +59,11 @@ fn test_square_on_overview_asks_confirmation_before_deleting() {
     assert_eq!(state.modal, ModalDialog::None);
     assert_eq!(state.shares.len(), 1);
 
-    // Square then Cross deletes the share
     press(&mut state, &repo, BTN_SQUARE);
     press(&mut state, &repo, BTN_CROSS);
     assert_eq!(state.modal, ModalDialog::None);
     assert!(state.shares.is_empty());
 
-    // Square with no share does nothing
     press(&mut state, &repo, BTN_SQUARE);
     assert_eq!(state.modal, ModalDialog::None);
 

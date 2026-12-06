@@ -1,12 +1,9 @@
-//! Folder edits: adding, removing, sharing, pausing.
-
 use std::path::PathBuf;
 
 use super::error::ConfigError;
 use super::model::{is_device, parse_device_id, Config, ConfigFolderType, FolderConfig};
 
 impl Config {
-    /// Adds a folder. Every device must already be configured; the label defaults to the ID.
     pub fn add_folder(
         &mut self,
         id: &str,
@@ -23,7 +20,6 @@ impl Config {
         self.add_folder_with_type(id, path, label, devices, folder_type)
     }
 
-    /// Adds a folder with an explicit [`ConfigFolderType`].
     pub fn add_folder_with_type(
         &mut self,
         id: &str,
@@ -67,14 +63,12 @@ impl Config {
         Ok(())
     }
 
-    /// Removes a folder from the configuration (its files are kept).
     pub fn remove_folder(&mut self, id: &str) -> Result<(), ConfigError> {
         let index = self.folder_index(id)?;
         self.folders.remove(index);
         Ok(())
     }
 
-    /// Shares a folder with a configured device. Sharing twice is a no-op.
     pub fn share_folder(&mut self, folder: &str, device: &str) -> Result<(), ConfigError> {
         let device_id = parse_device_id(device)?;
         if self.device(&device_id).is_none() {
@@ -88,7 +82,6 @@ impl Config {
         Ok(())
     }
 
-    /// Stops sharing a folder with a device. Unsharing an unshared device is a no-op.
     pub fn unshare_folder(&mut self, folder: &str, device: &str) -> Result<(), ConfigError> {
         let device_id = parse_device_id(device)?;
         let index = self.folder_index(folder)?;
@@ -98,7 +91,6 @@ impl Config {
         Ok(())
     }
 
-    /// Pauses or resumes a folder.
     pub fn set_folder_paused(&mut self, folder: &str, paused: bool) -> Result<(), ConfigError> {
         let index = self.folder_index(folder)?;
         self.folders[index].paused = paused;

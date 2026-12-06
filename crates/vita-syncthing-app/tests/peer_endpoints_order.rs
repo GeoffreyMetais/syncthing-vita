@@ -1,6 +1,3 @@
-//! Candidate endpoint selection per configured device: address spellings, short-ID matching of
-//! discovered peers, duplicate removal and the direct-before-relay order.
-
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
@@ -172,7 +169,6 @@ fn test_global_lookup_skips_placeholders_and_connected_devices_only() {
     assert!(needs_global_lookup(&device(full, "dynamic"), &[]));
     assert!(!needs_global_lookup(&device(full, "dynamic"), &[full]));
     assert!(!needs_global_lookup(&device(placeholder, "dynamic"), &[]));
-    // Connected to another device only: still looked up.
     assert!(needs_global_lookup(
         &device(full, "dynamic"),
         &[DeviceId([0x82; 32])]

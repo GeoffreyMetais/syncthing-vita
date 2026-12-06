@@ -1,5 +1,3 @@
-//! One file per command; [`run`] dispatches the parsed command line.
-
 pub mod config_cmd;
 pub mod device;
 pub mod discover;
@@ -14,7 +12,6 @@ use std::io;
 use crate::cli::{Cli, Command};
 use crate::paths::resolve_home;
 
-/// Runs the parsed command line.
 pub fn run(cli: Cli) -> io::Result<()> {
     let home = resolve_home(cli.home)?;
     match cli.command {

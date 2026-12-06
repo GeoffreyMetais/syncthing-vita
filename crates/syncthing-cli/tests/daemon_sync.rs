@@ -1,6 +1,3 @@
-//! Integration tests of the sync daemon (`syncthing-cli run`): real processes talking over
-//! 127.0.0.1 with LAN discovery, Global Discovery and relays disabled.
-
 mod common;
 
 use std::path::Path;
@@ -10,12 +7,9 @@ use common::{
     files_named, settle, wait_for_absent, wait_for_file, write_file, Daemon, Node, LOCAL_ONLY,
 };
 
-/// Upper bound of every wait on a remote effect (a sync, a log line, an exit).
 const WAIT: Duration = Duration::from_secs(30);
-/// How long a negative assertion (a file must not arrive) is given to show up.
 const NEGATIVE_SETTLE: Duration = Duration::from_secs(3);
 
-/// Starts the daemon of `node` listening on its port, and waits until it does.
 fn start_listening(node: &Node, extra: &[&str]) -> Daemon {
     let listen = node.listen_addr();
     let mut args = vec!["--listen", listen.as_str()];
@@ -26,7 +20,6 @@ fn start_listening(node: &Node, extra: &[&str]) -> Daemon {
     daemon
 }
 
-/// Starts the daemon of `node` without a listener (it only dials the devices it knows).
 fn spawn_dialer(node: &Node, extra: &[&str]) -> Daemon {
     let mut args: Vec<&str> = LOCAL_ONLY.to_vec();
     args.extend_from_slice(extra);
@@ -37,9 +30,6 @@ fn path_str(path: &Path) -> &str {
     path.to_str().expect("UTF-8 test path")
 }
 
-/// `a` does not dial (it has no address for `b`); `b` dials `a` at its listening port. The
-/// folder `docs` is shared between them: `a-docs` on `a`, `b-docs` on `b` (receive-only when
-/// `b_receive_only`). Rescan every second.
 fn pair(a: &Node, b: &Node, b_receive_only: bool) {
     a.cli.ok(&["device", "add", &b.id, "--name", "bob"]);
     b.cli.ok(&[
@@ -112,7 +102,6 @@ fn modified_and_deleted_files_on_one_side_reach_the_other() {
     let _alice = start_listening(&a, &["--exit-after", "120"]);
     let _bob = spawn_dialer(&b, &["--exit-after", "120"]);
 
-    // Initial sync first, so the changes below are changes to an already synchronized folder.
     wait_for_file(&b.dir("b-docs/a-root.txt"), "alice v1", WAIT);
     wait_for_file(&b.dir("b-docs/sub/a-nested.txt"), "nested v1", WAIT);
 
@@ -134,11 +123,9 @@ fn modified_and_deleted_files_on_one_side_reach_the_other() {
 fn connection_from_an_unknown_device_is_refused_and_nothing_is_transferred() {
     let a = Node::new("sync-unknown-a");
     let b = Node::new("sync-unknown-b");
-    // `a` has a folder but does not know `b` at all.
     a.cli
         .ok(&["folder", "add", "docs", path_str(&a.dir("a-docs"))]);
     write_file(&a.dir("a-docs/from-alice.txt"), "alice's file");
-    // `b` knows `a` and dials it.
     b.cli.ok(&[
         "device",
         "add",
@@ -185,7 +172,6 @@ fn connection_from_an_unknown_device_is_refused_and_nothing_is_transferred() {
 fn folder_shared_by_a_known_device_is_offered_and_never_synchronized() {
     let a = Node::new("sync-offer-a");
     let b = Node::new("sync-offer-b");
-    // `a` knows `b` but has no `docs` folder: `b` shares one with it.
     a.cli.ok(&["device", "add", &b.id, "--name", "bob"]);
     b.cli.ok(&[
         "device",
@@ -223,7 +209,6 @@ fn receive_only_folder_receives_but_never_sends_local_files() {
     let a = Node::new("sync-recv-a");
     let b = Node::new("sync-recv-b");
     write_file(&a.dir("a-docs/a-only.txt"), "from alice");
-    // Created on bob before the first sync: a receive-only folder must never offer it.
     write_file(&b.dir("b-docs/b-only.txt"), "bob's local file");
     pair(&a, &b, true);
 
@@ -243,7 +228,6 @@ fn receive_only_folder_receives_but_never_sends_local_files() {
     );
 
     wait_for_file(&b.dir("b-docs/a-only.txt"), "from alice", WAIT);
-    // Alice keeps running: give her the time to receive whatever bob would have offered.
     settle(NEGATIVE_SETTLE);
     assert!(
         files_named(&a.root, "b-only.txt").is_empty(),
@@ -257,8 +241,6 @@ fn receive_only_folder_receives_but_never_sends_local_files() {
 fn peer_appears_connected_during_first_sync_on_cli_side() {
     let a = Node::new("sync-conn-first-a");
     let b = Node::new("sync-conn-first-b");
-    // Multi-block payloads on both sides so the initial sync performs real block transfers
-    // in both directions before completing.
     let server_payload = vec![0x5Au8; 4 * 1024 * 1024];
     let peer_payload = vec![0xA5u8; 1024 * 1024];
     std::fs::create_dir_all(a.dir("a-docs")).expect("create a-docs");
@@ -270,8 +252,6 @@ fn peer_appears_connected_during_first_sync_on_cli_side() {
     let alice_daemon = start_listening(&a, &["--exit-after", "90"]);
     let mut bob_daemon = spawn_dialer(&b, &["--exit-when-synced", "--exit-after", "90"]);
 
-    // On the CLI/server side, the peer must be reported connected as soon as ClusterConfig
-    // completes, before the first sync finishes transferring files.
     alice_daemon.wait_for_log_line("Connected to bob", WAIT);
     alice_daemon.wait_for_log_line("In sync with bob", WAIT);
 
@@ -309,6 +289,5 @@ fn peer_appears_connected_during_first_sync_on_cli_side() {
         peer_payload
     );
 
-    // Once the peer disconnects cleanly after finishing, the CLI must reflect the disconnect.
     alice_daemon.wait_for_log_line("Disconnected from bob: closed by peer: closing", WAIT);
 }

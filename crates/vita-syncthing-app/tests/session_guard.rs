@@ -187,8 +187,6 @@ fn session_claims_distinguish_dialing_from_established_for_global_lookup() {
         address: "192.168.1.20:22000".to_owned(),
     };
 
-    // While a peer session thread is dialing an unreachable LAN address, the claim is held for
-    // deduplication, but the session is not yet established: Global Discovery must still run.
     let claim = claims.try_claim(peer_id).expect("claim peer_id");
     assert!(claims.is_claimed(&peer_id));
     assert_eq!(claims.claimed_ids(), vec![peer_id]);
@@ -198,13 +196,10 @@ fn session_claims_distinguish_dialing_from_established_for_global_lookup() {
         "dialing an unreachable LAN IP must not suppress Global Discovery lookup"
     );
 
-    // Once the TLS + BEP handshake completes (PeerConnected), the session is established and
-    // Global Discovery lookup is no longer needed.
     claims.mark_established(&peer_id);
     assert_eq!(claims.established_ids(), vec![peer_id]);
     assert!(!needs_global_lookup(&kd, &claims.established_ids()));
 
-    // Dropping the claim clears both claimed and established state.
     drop(claim);
     assert!(!claims.is_claimed(&peer_id));
     assert!(claims.established_ids().is_empty());

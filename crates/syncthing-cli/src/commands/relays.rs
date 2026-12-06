@@ -1,5 +1,3 @@
-//! `relays`: lists the relays of the configured relay pool.
-
 use std::io;
 use std::path::Path;
 

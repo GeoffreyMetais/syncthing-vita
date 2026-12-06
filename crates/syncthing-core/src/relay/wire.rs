@@ -1,16 +1,11 @@
-//! XDR wire encoding and decoding for Syncthing Relay Protocol v1 (`0x9E79BC40`).
-
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use crate::device_id::DeviceId;
 
-/// Magic value preceding every Relay Protocol v1 header.
 pub const RELAY_MAGIC: u32 = 0x9E79_BC40;
-/// ALPN protocol name used in Relay Protocol mode (`TLS`).
 pub const RELAY_ALPN: &[u8] = b"bep-relay";
 
-/// Relay Protocol v1 message types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
 pub enum RelayMsgType {
@@ -43,14 +38,12 @@ impl RelayMsgType {
     }
 }
 
-/// Decoded `Response` message (type 4).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RelayResponse {
     pub code: i32,
     pub message: String,
 }
 
-/// Decoded `SessionInvitation` message (type 6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionInvitation {
     pub from: Vec<u8>,
@@ -61,8 +54,6 @@ pub struct SessionInvitation {
 }
 
 impl SessionInvitation {
-    /// Resolves the relay session IP, falling back to `fallback_ip` when the invitation omits
-    /// the address or specifies an unspecified (`0.0.0.0` / `::`) address.
     pub fn session_ip(&self, fallback_ip: IpAddr) -> IpAddr {
         match self.address.len() {
             4 => {
@@ -99,7 +90,6 @@ impl SessionInvitation {
     }
 }
 
-/// Decoded Relay Protocol v1 message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RelayMessage {
     Ping,
@@ -109,7 +99,6 @@ pub enum RelayMessage {
     RelayFull,
 }
 
-/// Appends XDR variable-length opaque bytes (4-byte big-endian length + data + 0..3 zero pad).
 fn push_xdr_opaque(buf: &mut Vec<u8>, data: &[u8]) {
     buf.extend_from_slice(&(data.len() as u32).to_be_bytes());
     buf.extend_from_slice(data);
@@ -117,7 +106,6 @@ fn push_xdr_opaque(buf: &mut Vec<u8>, data: &[u8]) {
     buf.extend(std::iter::repeat_n(0u8, pad));
 }
 
-/// Wraps `payload` in a 12-byte Relay Protocol v1 header.
 fn frame_message(msg_type: RelayMsgType, payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(12 + payload.len());
     out.extend_from_slice(&RELAY_MAGIC.to_be_bytes());
@@ -127,46 +115,38 @@ fn frame_message(msg_type: RelayMsgType, payload: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Encodes a `ConnectRequest` (type 5) for `target_id`.
 pub fn encode_connect_request(target_id: &DeviceId) -> Vec<u8> {
     let mut payload = Vec::with_capacity(36);
     push_xdr_opaque(&mut payload, &target_id.0);
     frame_message(RelayMsgType::ConnectRequest, &payload)
 }
 
-/// Encodes a `JoinSessionRequest` (type 3) for `key`.
 pub fn encode_join_session_request(key: &[u8]) -> Vec<u8> {
     let mut payload = Vec::with_capacity(4 + key.len() + 3);
     push_xdr_opaque(&mut payload, key);
     frame_message(RelayMsgType::JoinSessionRequest, &payload)
 }
 
-/// Encodes a `JoinRelayRequest` (type 2) with an empty token: joins the relay permanently to
-/// receive `SessionInvitation`s for incoming connections.
 pub fn encode_join_relay_request() -> Vec<u8> {
     let mut payload = Vec::with_capacity(4);
     push_xdr_opaque(&mut payload, b"");
     frame_message(RelayMsgType::JoinRelayRequest, &payload)
 }
 
-/// Encodes a `Ping` (type 0).
 pub fn encode_ping() -> Vec<u8> {
     frame_message(RelayMsgType::Ping, &[])
 }
 
-/// Encodes a `Pong` (type 1), the answer to a relay `Ping`.
 pub fn encode_pong() -> Vec<u8> {
     frame_message(RelayMsgType::Pong, &[])
 }
 
-/// Reads one complete relay message from `reader`.
 pub fn read_relay_message<R: io::Read>(reader: &mut R) -> io::Result<RelayMessage> {
     let mut header = [0u8; 12];
     reader.read_exact(&mut header)?;
     read_relay_message_after_header(reader, header)
 }
 
-/// Reads the payload of a relay message whose 12-byte `header` was already read.
 pub fn read_relay_message_after_header<R: io::Read>(
     reader: &mut R,
     header: [u8; 12],
@@ -177,7 +157,6 @@ pub fn read_relay_message_after_header<R: io::Read>(
     decode_payload(msg_type, &payload)
 }
 
-/// Parses a 12-byte relay header into `(msg_type, payload_len)`.
 pub fn decode_header(header: [u8; 12]) -> io::Result<(RelayMsgType, usize)> {
     let magic = u32::from_be_bytes([header[0], header[1], header[2], header[3]]);
     if magic != RELAY_MAGIC {
@@ -213,7 +192,6 @@ fn read_u32(buf: &[u8], pos: &mut usize) -> io::Result<u32> {
 
 fn read_xdr_opaque(buf: &[u8], pos: &mut usize) -> io::Result<Vec<u8>> {
     let len = read_u32(buf, pos)? as usize;
-    // `len` comes from the relay: the addition must not wrap on 32-bit targets.
     let end = pos
         .checked_add(len)
         .filter(|end| *end <= buf.len())
@@ -226,7 +204,6 @@ fn read_xdr_opaque(buf: &[u8], pos: &mut usize) -> io::Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Decodes a relay message given its parsed `msg_type` and `payload`.
 pub fn decode_payload(msg_type: RelayMsgType, payload: &[u8]) -> io::Result<RelayMessage> {
     let mut pos = 0;
     match msg_type {

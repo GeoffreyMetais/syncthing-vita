@@ -1,6 +1,3 @@
-//! Index exchange with the peer: building and publishing our local `Index` / `IndexUpdate`
-//! messages and applying the peer's runtime `ClusterConfig` / `Index` changes.
-
 use std::io;
 
 use super::context::SessionContext;
@@ -15,8 +12,6 @@ use crate::bep::{
 use crate::folder_sync::mask_local_changes;
 use crate::tls::BepTlsStream;
 
-/// Scans `folder_id` and returns its local index, sending keepalive `Ping`s while a long scan
-/// (first hashing of a large folder) is running.
 pub fn scan_local_index(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -33,8 +28,6 @@ pub fn scan_local_index(
     )
 }
 
-/// Builds the local index of every non-paused shared folder after the initial download.
-/// An unreadable local folder is reported and skipped, never fatal for the session.
 pub fn build_initial_local_indexes(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -59,9 +52,6 @@ pub fn build_initial_local_indexes(
     }
 }
 
-/// Sends what the peer does not know yet of `index` (see
-/// [`FolderSyncState::take_unpublished`]), if the peer shares that folder with us.
-/// Returns `true` if at least one message was sent.
 pub(super) fn publish_index(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -71,7 +61,6 @@ pub(super) fn publish_index(
     if !folders.is_peer_folder(&index.folder) {
         return Ok(false);
     }
-    // A receive-only or receive-encrypted folder never offers local plaintext changes to peers.
     let masked;
     let index = if crate::storage::encrypted::suppresses_local_outbound_changes(
         ctx.storage.folder_type(&index.folder),
@@ -100,11 +89,6 @@ pub(super) fn publish_index(
     Ok(true)
 }
 
-/// Publishes every local index of a folder the peer shares with us.
-///
-/// In BEP/1.0 (Syncthing's `lib/protocol/protocol.go`), sending a second `ClusterConfig` after
-/// transitioning to `stateReady` is a fatal protocol error (`cluster config message in state 1`)
-/// that makes the peer close all connections, so only `Index` messages are sent here.
 pub fn publish_initial_indexes(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -118,8 +102,6 @@ pub fn publish_initial_indexes(
     result
 }
 
-/// Applies a `ClusterConfig` received after the initial exchange: newly announced folders that
-/// are shared with this peer are added and immediately receive our local `Index`.
 pub fn handle_runtime_cluster_config(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -163,15 +145,12 @@ pub fn handle_runtime_cluster_config(
     });
 }
 
-/// Outcome of applying a runtime `Index` or `IndexUpdate` message.
 pub enum RuntimeIndex {
     Ignored,
     Applied,
     ClosedByPeer(String),
 }
 
-/// Applies a runtime `Index` / `IndexUpdate`: downloads newer files, then publishes the
-/// resulting changes of our local index.
 pub fn handle_runtime_index(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -197,7 +176,6 @@ pub fn handle_runtime_index(
         {
             return Ok(RuntimeIndex::ClosedByPeer(reason));
         }
-        // The pull just scanned the folder: publish from the database without a second scan.
         ctx.storage.local_index_snapshot(
             &idx.folder,
             ctx.own_id(),
@@ -209,10 +187,6 @@ pub fn handle_runtime_index(
     Ok(RuntimeIndex::Applied)
 }
 
-/// Pulls again the folders in which a file could not be downloaded (see
-/// [`SessionContext::mark_folder_incomplete`]), against everything the peer announced so far.
-/// Returns `Some(reason)` if the peer closed the connection mid-download.
-/// The caller publishes the result with [`rescan_and_publish`].
 pub fn retry_incomplete_pulls(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,
@@ -231,9 +205,6 @@ pub fn retry_incomplete_pulls(
     Ok(None)
 }
 
-/// Rescans every non-paused shared folder and publishes the entries that changed since the
-/// last publication. Returns `true` if a publication round happened (something was sent, or
-/// the rescan was `manual`); the caller then reports a sync cycle.
 pub fn rescan_and_publish(
     stream: &mut BepTlsStream,
     ctx: &mut SessionContext<'_>,

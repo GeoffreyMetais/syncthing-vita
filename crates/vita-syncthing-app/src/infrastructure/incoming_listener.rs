@@ -1,15 +1,3 @@
-//! Incoming BEP/1.0 TCP listener (`0.0.0.0:22000` with ephemeral fallback).
-//!
-//! Accepts inbound TLS 1.3 connections from LAN or port-forwarded peers:
-//! - Caps concurrent unauthenticated TLS handshakes via [`ConnectionSlots`].
-//! - Rejects loopback self-connections before checking `approved_devices`.
-//! - Reports unknown peers once (gated by [`UnknownDeviceLog`]) via [`WorkerMsg::DeviceOffered`]
-//!   with IP-only address (never an ephemeral client port) and closes the stream without sending
-//!   `Hello` or `ClusterConfig`.
-//! - Deduplicates approved peers via [`SessionClaims`] and runs [`accept_and_sync`], forwarding
-//!   events as [`WorkerMsg::InboundSyncEvent`].
-//! - Reaps finished handler threads continuously and joins all remaining handles before returning.
-
 use std::io;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::mpsc::Sender;
@@ -31,7 +19,6 @@ use super::sync_worker::{WorkerMsg, WORKER_STACK_SIZE};
 use crate::domain::defaults::{CONNECT_TIMEOUT, INCOMING_ACCEPT_POLL};
 use crate::domain::KnownDevice;
 
-/// Shared context passed to [`run_tcp_listener`] by `spawn_sync_worker` (or tests).
 #[derive(Clone)]
 pub struct IncomingListenerContext {
     pub identity: DeviceIdentity,
@@ -46,8 +33,6 @@ pub struct IncomingListenerContext {
     pub tx: Sender<WorkerMsg>,
 }
 
-/// Binds an IPv4 non-blocking TCP listener on `0.0.0.0:preferred_port`, falling back to
-/// `0.0.0.0:0` if `preferred_port` is non-zero and unavailable. Returns `(listener, bound_port)`.
 pub fn bind_bep_listener(preferred_port: u16) -> io::Result<(TcpListener, u16)> {
     let listener = match TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], preferred_port))) {
         Ok(l) => l,
@@ -59,8 +44,6 @@ pub fn bind_bep_listener(preferred_port: u16) -> io::Result<(TcpListener, u16)> 
     Ok((listener, port))
 }
 
-/// Accepts incoming BEP/1.0 TCP connections until `ctx.control.is_stop_requested()`.
-/// Joins all spawned `bep_in` handler threads before returning.
 pub fn run_tcp_listener(listener: TcpListener, ctx: IncomingListenerContext) {
     let mut handles: Vec<JoinHandle<()>> = Vec::new();
     let mut busy_logged = false;
@@ -195,7 +178,6 @@ fn handle_incoming_tcp(
         return;
     };
 
-    // Release the handshake slot before claiming a long-lived session or probing secondary status.
     drop(slot);
 
     let Some(_claim) = ctx.claims.try_claim(peer_id) else {

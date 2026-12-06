@@ -1,6 +1,3 @@
-//! `Files` tab (`ux0:` browser): `Circle` walks up the device-root path, then leaves the tab;
-//! the folder list scrolls with a held `Up` / `Down` and with touch drags.
-
 mod common;
 
 use common::{press, temp_test_dir};
@@ -29,7 +26,6 @@ fn test_files_tab_up_navigation_walks_device_root_paths() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `Files` tab on a folder holding `count` subfolders, D-pad focus on the first row.
 fn files_tab_with_subfolders(name: &str, count: usize) -> (String, ConfigRepository, AppState) {
     use vita_syncthing_app::application::FolderBrowser;
     use vita_syncthing_app::domain::{NavFocus, PickerMode};
@@ -37,8 +33,6 @@ fn files_tab_with_subfolders(name: &str, count: usize) -> (String, ConfigReposit
     for i in 0..count {
         std::fs::create_dir_all(format!("{}/sub{:02}", dir, i)).unwrap();
     }
-    // As on the console, the app's data lives apart from the browsed folders (in a hidden
-    // directory, which the browser does not list).
     let repo = ConfigRepository::new(&format!("{dir}/.appdata"));
     let mut state = AppState::new(Vec::new(), Vec::new(), &dir);
     state.active_tab = ActiveTab::FolderPicker;
@@ -50,7 +44,6 @@ fn files_tab_with_subfolders(name: &str, count: usize) -> (String, ConfigReposit
     (dir, repo, state)
 }
 
-/// Feeds `frame` through the input gestures, as the main loop does.
 fn feed_gesture(
     state: &mut AppState,
     repo: &ConfigRepository,
@@ -61,7 +54,6 @@ fn feed_gesture(
     common::feed(state, repo, frame);
 }
 
-/// Drags a finger over the `Files` list from `y0` to `y1` (one pixel per frame), then lifts it.
 fn drag_list(state: &mut AppState, repo: &ConfigRepository, y0: i32, y1: i32) {
     let mut gestures = InputGestures::new();
     common::draw(state);
@@ -109,7 +101,6 @@ fn test_holding_down_scrolls_the_files_list() {
         };
         feed_gesture(&mut state, &repo, &mut gestures, frame);
     }
-    // One press, then a repeat after the delay and every interval.
     assert_eq!(state.picker.selected_idx, 1 + 9);
     assert!(state.picker.top_idx > 0);
     assert!(state.picker.selected_idx < state.picker.top_idx + BROWSER_ROWS);
@@ -126,19 +117,16 @@ fn test_dragging_the_files_list_scrolls_it_without_selecting() {
     assert_eq!(area.target, ScrollTarget::FilesList);
     let bottom = area.rect.y + area.rect.h - 4;
 
-    // Finger moves up by 3 rows: the content follows it.
     drag_list(&mut state, &repo, bottom, bottom - 3 * area.step - 5);
     assert_eq!(state.picker.top_idx, 3);
     assert!(state.picker.selected_idx >= 3);
     assert!(state.shares.is_empty(), "a drag is not a tap");
     assert_eq!(state.picker.current_dir, dir);
 
-    // Dragging down further than the top stops at the first row.
     drag_list(&mut state, &repo, area.rect.y + 2, bottom);
     assert_eq!(state.picker.top_idx, 0);
     assert!(state.picker.selected_idx < BROWSER_ROWS);
 
-    // Dragging up past the end stops on the last page.
     for _ in 0..4 {
         drag_list(&mut state, &repo, bottom, area.rect.y);
     }
@@ -171,8 +159,6 @@ fn test_touch_tap_through_gestures_still_selects_a_row() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The app's data directory (identity seed, configuration) and the folders containing it
-/// cannot become shares; the folders inside it can.
 #[test]
 fn test_app_data_folders_cannot_be_shared() {
     let repo = ConfigRepository::new("ux0:data/syncthing");
@@ -198,7 +184,6 @@ fn test_app_data_folders_cannot_be_shared() {
         assert!(!repo.is_protected_share_path(path), "{path}");
     }
 
-    // Selecting such a folder in the browser explains why instead of creating a share.
     use vita_syncthing_app::application::FolderBrowser;
     use vita_syncthing_app::domain::UiText;
     let (dir, _, mut state) = files_tab_with_subfolders("picker-protected", 2);

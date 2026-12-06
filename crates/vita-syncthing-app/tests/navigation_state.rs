@@ -1,5 +1,3 @@
-//! D-pad navigation model: tab order, focusable buttons per row and entry positions.
-
 use vita_syncthing_app::domain::{
     action_count, default_col, settings_row_action_count, starts_on_header, ActiveTab, NavFocus,
     NavState, DASHBOARD_HEADER_ACTIONS, SETTINGS_ROWS, SETTINGS_ROW_DECLINED, SETTINGS_ROW_DEVICES,
@@ -52,7 +50,6 @@ fn test_settings_row_action_count_only_devices_card_has_two_buttons() {
     assert_eq!(settings_row_action_count(SETTINGS_ROW_LANGUAGE), 1);
     assert_eq!(settings_row_action_count(SETTINGS_ROW_DECLINED), 1);
     assert_eq!(settings_row_action_count(SETTINGS_ROW_LOG), 1);
-    // Unknown rows have the single default button.
     assert_eq!(settings_row_action_count(SETTINGS_ROWS), 1);
 }
 

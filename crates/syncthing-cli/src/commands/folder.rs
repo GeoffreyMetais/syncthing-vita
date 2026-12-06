@@ -1,5 +1,3 @@
-//! `folder`: adds, lists, removes, shares, pauses and resumes shared folders.
-
 use std::fs;
 use std::io;
 use std::path::Path;

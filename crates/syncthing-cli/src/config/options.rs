@@ -1,13 +1,9 @@
-//! General options settable with `config set`.
-
 use std::net::SocketAddr;
 
 use super::error::ConfigError;
 use super::model::Config;
 
 impl Config {
-    /// Sets a general option: `name`, `listen`, `local-discovery`, `global-discovery`,
-    /// `relays` or `rescan-interval` (seconds).
     pub fn set_option(&mut self, key: &str, value: &str) -> Result<(), ConfigError> {
         let value = value.trim();
         match key {

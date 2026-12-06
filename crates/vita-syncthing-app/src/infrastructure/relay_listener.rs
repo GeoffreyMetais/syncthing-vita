@@ -1,16 +1,3 @@
-//! Permanent Syncthing Relay Protocol v1 listener for incoming WAN reachability.
-//!
-//! Fetches the public Syncthing relay pool (`DEFAULT_RELAY_POOL`), connects to an available
-//! relay (filtering out IPv6 relays on PS Vita where `SceNet` is IPv4-only), publishes the
-//! active `relay://...` URI via [`SharedRelayUri`] for the Global Discovery v2 announcer,
-//! and dispatches incoming [`SessionInvitation`]s:
-//! - Unknown devices are triaged **before** taking a [`ConnectionSlot`] or spawning a thread,
-//!   emitting [`WorkerMsg::DeviceOffered`] (gated by [`UnknownDeviceLog`]).
-//! - Approved devices take a [`ConnectionSlot`], join the relay session in a `bep_relay_in`
-//!   thread, branch on `invitation.server_socket`, claim [`SessionClaims`], and emit
-//!   [`WorkerMsg::InboundSyncEvent`].
-//! - All spawned `bep_relay_in` handles are reaped continuously and joined before returning.
-
 use std::net::SocketAddr;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -35,28 +22,18 @@ use crate::domain::defaults::{
 };
 use crate::domain::KnownDevice;
 
-/// Active `relay://<addr>/?id=<relay_id>` URI shared between the relay listener and global announcer.
 pub type SharedRelayUri = Arc<Mutex<Option<String>>>;
 
-/// Pure triage decision for an incoming relay [`SessionInvitation`] before spawning a thread.
 #[derive(Debug)]
 pub enum InvitationDecision {
-    /// Approved device with no active session: spawn `bep_relay_in` holding this slot.
     Join(DeviceId, ConnectionSlot),
-    /// `invitation.from` is not a valid 32-byte `DeviceId`.
     Malformed,
-    /// `invitation.from` equals our own `DeviceId` (loopback or spoofed).
     SelfId,
-    /// Not in `approved_devices`: report via [`UnknownDeviceLog`] + [`WorkerMsg::DeviceOffered`]
-    /// without taking a slot or spawning a thread.
     Unknown(DeviceId),
-    /// Device already has an active session in [`SessionClaims`].
     AlreadyConnected(DeviceId),
-    /// All [`MAX_PENDING_RELAY_INVITATIONS`] slots are currently occupied.
     Busy(DeviceId),
 }
 
-/// Shared context passed to [`run_relay_listener`] by `spawn_sync_worker` (or tests).
 #[derive(Clone)]
 pub struct RelayListenerContext {
     pub identity: DeviceIdentity,
@@ -70,7 +47,6 @@ pub struct RelayListenerContext {
     pub tx: Sender<WorkerMsg>,
 }
 
-/// Decides how to handle a relay invitation without performing any network I/O or thread spawn.
 pub fn triage_invitation(
     from: &[u8],
     self_id: DeviceId,
@@ -97,25 +73,20 @@ pub fn triage_invitation(
     }
 }
 
-/// Returns `true` if `addr` is usable for a relay connection under the `ipv4_only` constraint
-/// (`true` on PS Vita where `SceNet` only supports IPv4, `false` on host).
 pub fn is_supported_relay_addr(addr: SocketAddr, ipv4_only: bool) -> bool {
     !ipv4_only || addr.is_ipv4()
 }
 
-/// Updates the shared active relay URI (poison-safe).
 pub fn set_shared_relay_uri(shared: &SharedRelayUri, uri: Option<String>) {
     let mut guard = shared.lock().unwrap_or_else(|p| p.into_inner());
     *guard = uri;
 }
 
-/// Reads the current shared active relay URI (poison-safe).
 pub fn get_shared_relay_uri(shared: &SharedRelayUri) -> Option<String> {
     let guard = shared.lock().unwrap_or_else(|p| p.into_inner());
     guard.clone()
 }
 
-/// RAII guard that publishes `uri` into `shared` on creation and clears it to `None` on drop.
 struct RelayUriGuard<'a> {
     shared: &'a SharedRelayUri,
 }
@@ -133,8 +104,6 @@ impl Drop for RelayUriGuard<'_> {
     }
 }
 
-/// Runs the permanent Relay Protocol v1 listener until `ctx.control.is_stop_requested()`.
-/// Joins all spawned `bep_relay_in` handler threads before returning.
 pub fn run_relay_listener(ctx: RelayListenerContext) {
     let slots = Arc::new(ConnectionSlots::new(MAX_PENDING_RELAY_INVITATIONS));
     let mut handles: Vec<JoinHandle<()>> = Vec::new();
@@ -189,8 +158,6 @@ pub fn run_relay_listener(ctx: RelayListenerContext) {
     }
 }
 
-/// Serves invitations on an already-joined [`RelayListener`] until it disconnects or stop is
-/// requested. Publishes [`SharedRelayUri`] for the lifetime of the connection and clears it on exit.
 pub fn serve_relay_listener(
     ctx: &RelayListenerContext,
     mut listener: RelayListener,

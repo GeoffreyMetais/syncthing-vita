@@ -1,10 +1,3 @@
-//! Modal dialog input (`ModalInput`): routes gamepad / touch input to the open modal's handler,
-//! one file per modal (mirroring `ui/modals/`).
-//!
-//! Handlers only know buttons and rows. A touch is resolved here against the elements the modal
-//! declared while drawing (`HitMap`): touching a button is the same as pressing the pad button
-//! it shows, touching a list row or keypad key activates it.
-
 mod add_device;
 mod create_share;
 mod dialogs;
@@ -21,18 +14,13 @@ use crate::infrastructure::{
     BTN_START, BTN_TRIANGLE,
 };
 
-/// What a touch on the open modal activated, besides buttons (merged into the pressed mask).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ModalTouch {
-    /// Nothing, or a button (see `InputFrame::pressed`).
     None,
-    /// A list row or keypad key.
     Row(usize),
-    /// The text field: open the system keyboard.
     Keyboard,
 }
 
-/// Pad button mask of `key`.
 fn button_mask(key: PadKey) -> u32 {
     match key {
         PadKey::Cross => BTN_CROSS,
@@ -49,13 +37,11 @@ fn button_mask(key: PadKey) -> u32 {
 pub struct ModalInput;
 
 impl ModalInput {
-    /// Handles one frame of input while `state.modal` is open.
     pub fn handle(
         state: &mut AppState,
         repo: &ConfigRepository,
         mut input: InputFrame,
     ) -> UserCommand {
-        // Resolve the touch against the modal's declared elements; handlers never see coordinates.
         let mut touch = ModalTouch::None;
         if let Some((tx, ty)) = input.touch_tap.take() {
             match state.hit_map.action_at(tx as i32, ty as i32) {

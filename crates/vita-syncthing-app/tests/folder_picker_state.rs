@@ -1,5 +1,3 @@
-//! `FolderPicker` (`Files` tab browser state): scroll window and selection bounds.
-
 use vita_syncthing_app::domain::{FolderPicker, PickerItem, PickerMode, UiText, BROWSER_ROWS};
 
 fn picker(len: usize) -> FolderPicker {
@@ -62,7 +60,6 @@ fn test_clamp_scroll_moves_the_window_up_to_a_selection_above_it() {
 fn test_clamp_scroll_keeps_the_window_when_the_selection_is_visible() {
     let mut p = picker(20);
     p.top_idx = 3;
-    // Last visible row of the window: top + rows - 1.
     p.selected_idx = 3 + BROWSER_ROWS - 1;
     p.clamp_scroll();
     assert_eq!(p.top_idx, 3);
@@ -71,7 +68,7 @@ fn test_clamp_scroll_keeps_the_window_when_the_selection_is_visible() {
 #[test]
 fn test_clamp_scroll_moves_the_window_down_to_a_selection_below_it() {
     let mut p = picker(20);
-    p.selected_idx = BROWSER_ROWS; // first row not visible from top 0
+    p.selected_idx = BROWSER_ROWS;
     p.clamp_scroll();
     assert_eq!(p.top_idx, 1);
     assert_eq!(p.selected_idx, BROWSER_ROWS);
@@ -86,7 +83,6 @@ fn test_scroll_rows_moves_the_window_and_keeps_selection_visible() {
     let mut p = picker(20);
     p.scroll_rows(5);
     assert_eq!(p.top_idx, 5);
-    // Selection (0) was above the window: it is moved to the first visible row.
     assert_eq!(p.selected_idx, 5);
 }
 
@@ -133,11 +129,9 @@ fn test_scroll_rows_clamps_the_selection_inside_the_visible_rows() {
     let mut p = picker(20);
     p.selected_idx = 10;
     p.top_idx = 10;
-    // Scroll back: window 6..14, selection 10 stays visible.
     p.scroll_rows(-4);
     assert_eq!(p.top_idx, 6);
     assert_eq!(p.selected_idx, 10);
-    // Scroll far: window 0..8, selection pulled to the last visible row 7.
     p.scroll_rows(-100);
     assert_eq!((p.top_idx, p.selected_idx), (0, 7));
 }

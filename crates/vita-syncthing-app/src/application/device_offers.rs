@@ -1,8 +1,3 @@
-//! Incoming unknown-device offers (`DeviceOfferService`): an unknown remote device attempting
-//! to connect (via TCP 22000 or Relay) is never approved automatically; it is queued as a
-//! `DeviceOffer` until the user accepts, declines (persisted in `ignored_devices.cfg`), or
-//! postpones (`Later`) it.
-
 use syncthing_core::DeviceId;
 
 use crate::application::{DeviceRegistry, ShareService};
@@ -13,10 +8,6 @@ use crate::infrastructure::ConfigRepository;
 pub struct DeviceOfferService;
 
 impl DeviceOfferService {
-    /// Queues an unknown remote device that attempted to connect to this PS Vita.
-    ///
-    /// Already-approved devices, declined devices (`ignored_devices.cfg`), and duplicates are
-    /// ignored. The queue is bounded by `MAX_DEVICE_OFFERS`.
     pub fn receive(
         state: &mut AppState,
         repo: &ConfigRepository,
@@ -72,7 +63,6 @@ impl DeviceOfferService {
         );
     }
 
-    /// Opens the `DeviceOffer` modal for the next pending offer when no other modal is open.
     pub fn prompt_next(state: &mut AppState) {
         if state.modal != ModalDialog::None {
             return;
@@ -82,8 +72,6 @@ impl DeviceOfferService {
         }
     }
 
-    /// Accepts `device_offers[offer_idx]`: approves and persists the device, then marks the
-    /// configuration dirty so the background worker reloads and accepts/connects to it.
     pub fn accept(state: &mut AppState, repo: &ConfigRepository, offer_idx: usize) {
         state.modal = ModalDialog::None;
         if offer_idx >= state.device_offers.len() {
@@ -91,8 +79,6 @@ impl DeviceOfferService {
         }
         let offer = state.device_offers.remove(offer_idx);
         let short = offer.device_id.short();
-        // Use `"dynamic"` so LAN discovery / Global Discovery resolves the peer's actual
-        // listening port (or the peer reconnects inbound immediately once the worker reloads).
         DeviceRegistry::upsert_device(state, repo, offer.device_id, "", "dynamic");
         state.config_dirty = true;
         state.auto_reconnect_enabled = true;
@@ -106,7 +92,6 @@ impl DeviceOfferService {
         );
     }
 
-    /// Declines `device_offers[offer_idx]` for good (persisted in `ignored_devices.cfg`).
     pub fn decline(state: &mut AppState, repo: &ConfigRepository, offer_idx: usize) {
         state.modal = ModalDialog::None;
         if offer_idx >= state.device_offers.len() {
@@ -124,7 +109,6 @@ impl DeviceOfferService {
         ShareService::log_event(state, repo, &format!("Declined incoming device {short}"));
     }
 
-    /// Postpones `device_offers[offer_idx]` until the app restarts.
     pub fn later(state: &mut AppState, offer_idx: usize) {
         state.modal = ModalDialog::None;
         if let Some(offer) = state.device_offers.get_mut(offer_idx) {

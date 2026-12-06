@@ -1,5 +1,3 @@
-//! `PeerSet` (initial sync and connected peers): tracking per peer, no duplicates.
-
 use syncthing_core::DeviceId;
 use vita_syncthing_app::domain::{ConnectedPeers, InitialSyncPeers, PeerSet};
 

@@ -1,10 +1,3 @@
-//! Share list of the `Overview` page: one compact card per configured Syncthing share with its
-//! `Devices` and `Delete` actions. The list scrolls to keep the selected share visible, and a
-//! finger dragged over the cards scrolls it.
-//!
-//! Every interactive element is declared in the frame's `HitMap` where it is drawn; input is
-//! handled from these declarations by `application::SharesController`.
-
 use crate::domain::{
     ActiveTab, AppState, FocusSlot, HitMap, Hotspot, Rect, ScrollArea, ScrollTarget, ShareMode,
     UiAction, VISIBLE_SHARES,
@@ -14,18 +7,13 @@ use crate::ui::i18n;
 use crate::ui::theme::{UiTheme, CONTENT_R, CONTENT_W, CONTENT_X};
 use crate::ui::widgets::{action_width, draw_action_hotspot, draw_card, draw_chip, draw_scrollbar};
 
-/// Height of a share card and vertical distance between two cards.
-/// Three text lines (title, target path, linked devices); four cards fit in the content area.
 const SHARE_CARD_H: i32 = 68;
 const SHARE_CARD_STEP: i32 = 73;
-/// Vertical centre of each text line, from the top of the card.
 const TITLE_DY: i32 = 17;
 const PATH_DY: i32 = 37;
 const DEVICES_DY: i32 = 54;
-/// Height of the card shown when no share is configured.
 const EMPTY_CARD_H: i32 = 118;
 
-/// Draws the share list from `top_y` down to the bottom of the content area.
 pub fn draw_share_list(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -41,7 +29,6 @@ pub fn draw_share_list(
     let first = state.first_visible_share();
     let last = (first + VISIBLE_SHARES).min(count);
     let list_h = (VISIBLE_SHARES as i32 - 1) * SHARE_CARD_STEP + SHARE_CARD_H;
-    // Dragging a finger over the cards scrolls the list (taps still reach the cards).
     hits.add_scroll_area(ScrollArea {
         rect: Rect::new(CONTENT_X, top_y, CONTENT_W, list_h),
         target: ScrollTarget::ShareList,
@@ -95,7 +82,6 @@ fn draw_share_card(
 ) {
     let s = i18n::strings(state.language);
     let share = &state.shares[i];
-    // The selected card is not highlighted while the device card above holds the focus.
     let is_sel = i == state.selected_share_idx && !state.is_header_focused(ActiveTab::Dashboard);
 
     draw_card(gfx, th, CONTENT_X, ry, CONTENT_W, SHARE_CARD_H, is_sel);
@@ -122,7 +108,6 @@ fn draw_share_card(
         24.0,
         if share.enabled { th.accent_hi } else { th.dim },
     );
-    // A read-only share carries a lock badge; a send-only share carries an upload arrow badge.
     match share.mode {
         ShareMode::ReadOnly => {
             let (bx, by) = ((lx + 40) as f32, (ry + SHARE_CARD_H / 2 + 16) as f32);
@@ -137,14 +122,11 @@ fn draw_share_card(
         ShareMode::ReadWrite => {}
     }
 
-    // Action buttons on the right: [X Devices] [SQ Delete]. A share's folder is chosen once,
-    // when it is created or accepted, and cannot be changed afterwards.
     let w_delete = action_width(gfx, PadButton::Square, s.action_delete);
     let w_devs = action_width(gfx, PadButton::Cross, s.action_devices);
     let bx_delete = CONTENT_R - 12 - w_delete;
     let bx_devs = bx_delete - 8 - w_devs;
 
-    // Left to right: the column order is the D-pad order within the row.
     let buttons = [
         (
             bx_devs,
@@ -175,8 +157,6 @@ fn draw_share_card(
         );
     }
 
-    // Line 1: title, and the status chip (plus optional SendOnly / ReadOnly mode chip) right-aligned
-    // on the text column (left of the buttons), at the same place on every card.
     let tx = lx + 58;
     let max_w = bx_devs - 16 - tx;
     let (status_txt, status_col) = if share.enabled {
@@ -210,7 +190,6 @@ fn draw_share_card(
         &title,
     );
 
-    // Line 2: target path. Line 3: the linked devices ("Shared with: ...").
     gfx.text_fit(
         tx,
         ry + PATH_DY,

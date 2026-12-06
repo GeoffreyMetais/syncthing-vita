@@ -1,15 +1,8 @@
-//! HTTPS client settings from the environment: the proxy (`HTTPS_PROXY`, `https_proxy`,
-//! `ALL_PROXY`, `all_proxy`, like Syncthing) and extra trusted roots (`SSL_CERT_FILE`, e.g.
-//! the CA of a TLS-inspecting proxy). They apply to Global Discovery and the relay pool;
-//! connections to peers and relays are always direct.
-
 use syncthing_core::{HttpProxy, HttpsClient};
 
 const PROXY_VARS: [&str; 4] = ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"];
 const CA_FILE_VAR: &str = "SSL_CERT_FILE";
 
-/// The HTTPS client described by the environment, with a description of what was used (for
-/// the log; proxy credentials are never included).
 pub fn https_client_from_env() -> (HttpsClient, Vec<String>) {
     let mut client = HttpsClient::default();
     let mut notes = Vec::new();

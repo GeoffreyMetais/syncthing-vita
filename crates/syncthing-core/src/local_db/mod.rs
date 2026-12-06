@@ -1,20 +1,3 @@
-//! Persistent per-folder local file database (the Vita's own view of each shared folder).
-//!
-//! Syncthing peers compare **version vectors**, not file contents, to decide who is up to date.
-//! The Vita therefore keeps one authoritative entry per file / directory / deletion with:
-//! - a version vector that is only bumped by real local changes and merged with remote versions
-//!   when the content is identical, so every peer sees the same version for the same content;
-//! - a monotonically increasing sequence number and a stable index ID per folder;
-//! - tombstones for deleted entries.
-//!
-//! The database is shared by all concurrent peer sessions through a process-wide cache.
-//!
-//! - this file: [`LocalEntry`] and [`FolderDb`] (in-memory model and sequence bookkeeping)
-//! - [`codec`] — on-disk text format (`#vita-db-v1`)
-//! - [`cache`] — process-wide cache, load-on-first-use and atomic persistence
-//!
-//! Version vector arithmetic lives in [`crate::version_vector`].
-
 mod cache;
 mod codec;
 
@@ -28,7 +11,6 @@ use sha2::{Digest, Sha256};
 use crate::bep::{BepBlockInfo, BepFileInfo, BepVersionCounter};
 use crate::device_id::DeviceId;
 
-/// One local entry (file, directory, symlink or tombstone).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LocalEntry {
     pub name: String,
@@ -37,11 +19,9 @@ pub struct LocalEntry {
     pub size: i64,
     pub permissions: u32,
     pub no_permissions: bool,
-    /// Modification time advertised to peers.
     pub modified_s: i64,
     pub modified_ns: i32,
     pub modified_by: u64,
-    /// Last observed on-disk modification time (change detection only).
     pub disk_mtime: i64,
     pub sequence: i64,
     pub version: Vec<BepVersionCounter>,
@@ -94,7 +74,6 @@ impl LocalEntry {
         }
     }
 
-    /// Returns `true` if this entry has the same content as `rf` (type, deletion state, data).
     pub fn content_equals(&self, rf: &BepFileInfo) -> bool {
         if self.deleted || rf.deleted {
             return self.deleted && rf.deleted;
@@ -115,7 +94,6 @@ impl LocalEntry {
     }
 }
 
-/// The local database of one folder.
 #[derive(Debug, Clone, Default)]
 pub struct FolderDb {
     pub index_id: u64,
@@ -125,7 +103,6 @@ pub struct FolderDb {
 }
 
 impl FolderDb {
-    /// Creates an empty database with a fresh random-looking, non-zero `index_id`.
     pub fn new(folder_id: &str, own_id: DeviceId) -> Self {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -146,7 +123,6 @@ impl FolderDb {
         }
     }
 
-    /// Stores `entry` with a fresh sequence number.
     pub fn put(&mut self, mut entry: LocalEntry) {
         self.max_sequence += 1;
         entry.sequence = self.max_sequence;
@@ -154,7 +130,6 @@ impl FolderDb {
         self.dirty = true;
     }
 
-    /// Updates only on-disk bookkeeping (no new sequence, nothing advertised changes).
     pub fn touch_disk_mtime(&mut self, name: &str, disk_mtime: i64) {
         if let Some(e) = self.entries.get_mut(name) {
             if e.disk_mtime != disk_mtime {
@@ -164,7 +139,6 @@ impl FolderDb {
         }
     }
 
-    /// All entries ordered by sequence number.
     pub fn sorted_entries(&self) -> Vec<&LocalEntry> {
         let mut v: Vec<&LocalEntry> = self.entries.values().collect();
         v.sort_by_key(|e| e.sequence);

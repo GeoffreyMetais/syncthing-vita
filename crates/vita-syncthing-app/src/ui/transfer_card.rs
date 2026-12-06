@@ -1,26 +1,16 @@
-//! Sidebar transfer card: the sync state (`AppState::sync_activity`) and the `Sync now` button.
-//! The button is shown and clickable when `Idle` or `Ready`; during `Downloading` or `Uploading`
-//! it is replaced by the transfer status and progress bar, and the card is non-clickable.
-
 use crate::domain::{AppState, HitMap, Hotspot, NavFocus, Rect, SyncActivity, UiAction};
 use crate::ui::gfx::{with_alpha, Align, FontWeight, Gfx, Icon};
 use crate::ui::i18n::Strings;
 use crate::ui::theme::{UiTheme, HINT_Y, SIDEBAR_W};
 use crate::ui::widgets::{draw_indeterminate_progress, draw_progress};
 
-/// Left edge, width and height of the card.
 const CARD_X: i32 = 12;
 const CARD_W: i32 = SIDEBAR_W - 2 * CARD_X;
 const CARD_H: i32 = 90;
-/// Left edge and width of the card's content.
 const INNER_X: i32 = 24;
 const INNER_W: i32 = SIDEBAR_W - 2 * INNER_X;
-/// Height of the `Sync now` button.
 const CTA_H: i32 = 26;
 
-/// Draws the transfer card above the sidebar's network status and declares it as a touch target
-/// (`UiAction::StartSync`) when `Idle` or `Ready` (non-clickable while `Downloading` or
-/// `Uploading`).
 pub fn draw_transfer_card(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -63,13 +53,11 @@ pub fn draw_transfer_card(
         }
         SyncActivity::Uploading => {
             draw_transfer(gfx, th, s.sidebar_uploading, s, state, card_y);
-            // Uploads have no known total: indeterminate bar.
             draw_bar(gfx, th, state, card_y, None);
         }
     }
 }
 
-/// Draws the `Sync now` button at the top of the card.
 fn draw_sync_button(gfx: &mut Gfx, th: &UiTheme, s: &Strings, card_y: i32, focused: bool) {
     let cta_y = card_y + 12;
     let btn_r = th.button_radius.min(CTA_H / 2);
@@ -96,7 +84,6 @@ fn draw_sync_button(gfx: &mut Gfx, th: &UiTheme, s: &Strings, card_y: i32, focus
         );
     }
 
-    // Refresh icon and label, centred together in the button.
     let icon_w = 16;
     let gap = 6;
     let max_label_w = INNER_W - 24 - icon_w - gap;
@@ -124,7 +111,6 @@ fn draw_sync_button(gfx: &mut Gfx, th: &UiTheme, s: &Strings, card_y: i32, focus
     );
 }
 
-/// Connected and up to date: green check and "Ready" below the `Sync now` button.
 fn draw_ready(gfx: &mut Gfx, th: &UiTheme, s: &Strings, card_y: i32) {
     let cy = card_y + 62;
     gfx.icon(Icon::Check, (INNER_X + 9) as f32, cy as f32, 18.0, th.good);
@@ -140,7 +126,6 @@ fn draw_ready(gfx: &mut Gfx, th: &UiTheme, s: &Strings, card_y: i32) {
     );
 }
 
-/// No session: peer label below the `Sync now` button.
 fn draw_idle(gfx: &mut Gfx, th: &UiTheme, s: &Strings, state: &AppState, card_y: i32) {
     gfx.text_fit(
         INNER_X,
@@ -154,7 +139,6 @@ fn draw_idle(gfx: &mut Gfx, th: &UiTheme, s: &Strings, state: &AppState, card_y:
     );
 }
 
-/// A transfer runs: its title, then the peer label.
 fn draw_transfer(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -184,7 +168,6 @@ fn draw_transfer(
     );
 }
 
-/// Progress bar and its percentage: `Some(pct)` determinate, `None` indeterminate.
 fn draw_bar(gfx: &mut Gfx, th: &UiTheme, state: &AppState, card_y: i32, pct: Option<u32>) {
     let pct_str = match pct {
         Some(p) => {

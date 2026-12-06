@@ -1,26 +1,17 @@
-//! `ClusterConfig` message (type 0): shared folders and per-device index state.
-
 use std::io;
 
 use crate::device_id::DeviceId;
 use crate::proto::{decode_varint, encode_bytes_field, encode_varint_field, WireIter};
 
-/// Compression preference for a device entry in `ClusterConfig` (`Device.compression`, field 4).
-///
-/// Matches Syncthing BEP v1 `enum Compression`: `METADATA = 0`, `NEVER = 1`, `ALWAYS = 2`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum BepDeviceCompression {
-    /// Compress metadata messages (`Index`, `IndexUpdate`, `ClusterConfig`, etc.).
     #[default]
     Metadata = 0,
-    /// Disable compression for all messages.
     Never = 1,
-    /// Compress all messages including `Response` block data.
     Always = 2,
 }
 
 impl BepDeviceCompression {
-    /// Decodes a wire varint into `BepDeviceCompression`, defaulting to `Metadata` for unknown values.
     pub fn from_wire(v: u64) -> Self {
         match v {
             0 => Self::Metadata,
@@ -30,13 +21,11 @@ impl BepDeviceCompression {
         }
     }
 
-    /// BEP wire value of this compression preference.
     pub fn wire_value(self) -> u64 {
         self as u64
     }
 }
 
-/// Device entry inside a [`BepFolder`] in `ClusterConfig`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BepClusterDevice {
     pub id: DeviceId,
@@ -56,7 +45,6 @@ impl Default for BepClusterDevice {
     }
 }
 
-/// Shared folder in `ClusterConfig`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BepFolder {
     pub id: String,
@@ -68,25 +56,16 @@ pub struct BepFolder {
     pub devices: Vec<BepClusterDevice>,
 }
 
-/// Folder type announced in `ClusterConfig` (BEP `Folder.type`, field 3).
-///
-/// Matches Syncthing's `FolderType` enum:
-/// (`SEND_RECEIVE = 0`, `SEND_ONLY = 1`, `RECEIVE_ONLY = 2`, `RECEIVE_ENCRYPTED = 3`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum FolderType {
-    /// Local changes are sent and remote changes are applied (read-write share).
     #[default]
     SendReceive,
-    /// Local changes are sent, remote changes are never applied locally (send-only share).
     SendOnly,
-    /// Remote changes are applied, local changes are never sent (read-only share).
     ReceiveOnly,
-    /// Untrusted encrypted folder: stores encrypted blocks and never sends local changes back.
     ReceiveEncrypted,
 }
 
 impl FolderType {
-    /// BEP wire value of the folder type.
     pub fn wire_value(self) -> u64 {
         match self {
             Self::SendReceive => 0,
@@ -96,7 +75,6 @@ impl FolderType {
         }
     }
 
-    /// Decodes a BEP `Folder.type` wire varint (defaults to `SendReceive` for unknown values).
     pub fn from_wire(v: u64) -> Self {
         match v {
             1 => Self::SendOnly,
@@ -107,7 +85,6 @@ impl FolderType {
     }
 }
 
-/// Folder index state metadata for `ClusterConfig`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FolderIndexState {
     pub index_id: u64,
@@ -116,7 +93,6 @@ pub struct FolderIndexState {
     pub folder_type: FolderType,
 }
 
-/// `ClusterConfig` message (type 0).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BepClusterConfig {
     pub folders: Vec<BepFolder>,
@@ -141,15 +117,12 @@ impl BepClusterConfig {
         Ok(Self { folders, secondary })
     }
 
-    /// Encodes a `ClusterConfig` for a secondary BEP data connection (`secondary = true`).
     pub fn encode_secondary() -> Vec<u8> {
         let mut out = Vec::with_capacity(4);
         encode_varint_field(&mut out, 2, 1);
         out
     }
 
-    /// Decodes the `compression` preference advertised by `peer_id` across all folders in `payload`
-    /// (BEP `Device.compression`, field 4; defaults to [`BepDeviceCompression::Metadata`]).
     pub fn decode_peer_compression(payload: &[u8], peer_id: &DeviceId) -> BepDeviceCompression {
         for item in WireIter::new(payload) {
             let Ok((field_num, wire_type, data)) = item else {
@@ -259,8 +232,6 @@ impl BepClusterConfig {
                     let (v, _) = decode_varint(ddata)?;
                     compression = BepDeviceCompression::from_wire(v);
                 }
-                // Syncthing BEP v1 `Device` schema: field 6 is `int64 max_sequence`, field 7 is
-                // `bool introducer`, and field 10 is `bytes encryption_password_token`.
                 (7, 0) => {
                     let (v, _) = decode_varint(ddata)?;
                     introducer = v != 0;
@@ -277,8 +248,6 @@ impl BepClusterConfig {
         }))
     }
 
-    /// Encodes a `ClusterConfig` advertising our shared folders, `index_id`, and `max_sequence`,
-    /// using [`BepDeviceCompression::Metadata`] for device entries.
     pub fn encode_for_peers(
         folders: &[(BepFolder, FolderIndexState)],
         own_id: DeviceId,
@@ -294,8 +263,6 @@ impl BepClusterConfig {
         )
     }
 
-    /// Encodes a `ClusterConfig` advertising our shared folders, `index_id`, `max_sequence`,
-    /// and the specified `compression` preference on device entries.
     pub fn encode_for_peers_with_compression(
         folders: &[(BepFolder, FolderIndexState)],
         own_id: DeviceId,
@@ -324,8 +291,6 @@ impl BepClusterConfig {
                 encode_varint_field(&mut folder_buf, 7, 1);
             }
 
-            // Our own device entry (with index_id and max_sequence from local index)
-            // BEP v1 Device fields: 1=id, 2=name, 3=addresses, 4=compression, 6=max_sequence, 8=index_id
             {
                 let mut dev_buf = Vec::new();
                 encode_bytes_field(&mut dev_buf, 1, &own_id.0);
@@ -345,8 +310,6 @@ impl BepClusterConfig {
                 encode_bytes_field(&mut folder_buf, 16, &dev_buf);
             }
 
-            // Additional devices on this folder (prefer `folder.devices` when populated,
-            // ensuring `peer_id` is always included).
             let mut peer_encoded = false;
             for dev in &folder.devices {
                 if dev.id.matches_peer(&own_id) {
@@ -400,8 +363,6 @@ impl BepClusterConfig {
         out
     }
 
-    /// Encodes a [`BepClusterConfig`] struct directly (preserving folder flags and
-    /// [`BepClusterDevice`] metadata such as `introducer`).
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Vec::new();
         for folder in &self.folders {

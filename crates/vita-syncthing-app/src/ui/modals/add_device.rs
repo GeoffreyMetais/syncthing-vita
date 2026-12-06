@@ -1,5 +1,3 @@
-//! Modal Dialog: Add a remote Syncthing device by entering its Short ID (7+ chars) or Full ID (56 chars).
-
 use syncthing_core::DeviceId;
 
 use super::fallback_keyboard::draw_fallback_keypad;
@@ -14,7 +12,6 @@ use crate::ui::widgets::{
     draw_press_button, draw_press_hints, ModalHeader,
 };
 
-/// Modal Dialog 2b: Add a remote Syncthing device by entering its Short ID (7+ chars) or Full ID (56 chars).
 pub fn render_add_device_modal(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -48,7 +45,6 @@ pub fn render_add_device_modal(
     );
     draw_modal_separator(gfx, th, dx, dy, w, 70);
 
-    // Live Text Input Box (y = dy + 80..128)
     let box_y = dy + 80;
     let box_h = 48;
     let box_r = th.card_radius.min(10);
@@ -63,8 +59,6 @@ pub fn render_add_device_modal(
     };
 
     gfx.rrect(lx, box_y, content_w, box_h, box_r, th.bg);
-    // Touching the text box opens the system keyboard (its `Virtual Keyboard` button,
-    // declared below, sits on top of it).
     declare_touch(hits, lx, box_y, content_w, box_h, UiAction::OpenKeyboard);
     gfx.rrect_outline(lx, box_y, content_w, box_h, box_r, 1, border_col);
 
@@ -110,7 +104,6 @@ pub fn render_add_device_modal(
         );
     }
 
-    // Live Validation & LAN Peer Resolution Status Line
     let (status_txt, status_col) = if state.device_id_input.trim().is_empty() {
         (s.modal_add_device_tip.to_owned(), th.dim)
     } else {
@@ -165,12 +158,10 @@ pub fn render_add_device_modal(
         &status_txt,
     );
 
-    // Render the dedicated fallback Base32 keypad component (`Virtual Keyboard`) on demand
     if keypad {
         draw_fallback_keypad(gfx, th, hits, lx, dy + 162, keypad_idx, state.ime_active);
     }
 
-    // Bottom modal action buttons
     let w_confirm = action_width(gfx, PadButton::Start, s.modal_add_device_confirm);
     let w_bksp = action_width(gfx, PadButton::Square, s.action_backspace);
     let w_cancel = action_width(gfx, PadButton::Circle, s.action_cancel);
@@ -205,8 +196,6 @@ pub fn render_add_device_modal(
         PadButton::Circle,
         s.action_cancel,
     );
-    // With long labels the row has no room for `Scan QR`: it stays available with `R`
-    // and in the hint bar instead of covering the confirm button.
     let w_scan = action_width(gfx, PadButton::R, s.action_scan_qr);
     if lx + w_scan + 10 <= bx_confirm {
         draw_press_button(

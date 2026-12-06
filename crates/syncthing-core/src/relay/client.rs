@@ -1,7 +1,3 @@
-//! Syncthing Relay Protocol v1 client:
-//! 1. Protocol mode (`TLS`, `ALPN = "bep-relay"`): send `ConnectRequest` -> receive `SessionInvitation`.
-//! 2. Session mode (plain TCP): send `JoinSessionRequest` -> receive `Response(0, "success")`.
-
 use std::io::{self, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
@@ -14,8 +10,6 @@ use crate::cert::DeviceIdentity;
 use crate::device_id::DeviceId;
 use crate::tls::client::open_tls_stream_with_alpn;
 
-/// Connects to `relay_addr` (authenticating `relay_device_id` via TLS) and requests a relay
-/// session to `target_device_id`.
 pub fn request_relay_session(
     identity: &DeviceIdentity,
     relay_addr: SocketAddr,
@@ -54,8 +48,6 @@ pub fn request_relay_session(
     }
 }
 
-/// Joins a relay session in plain-text session mode and returns the raw relayed `TcpStream`
-/// ready for the BEP TLS 1.3 handshake.
 pub fn join_relay_session(
     relay_addr: SocketAddr,
     invitation: &SessionInvitation,
@@ -71,8 +63,6 @@ pub fn join_relay_session(
     let mut tcp = if session_addr == relay_addr {
         TcpStream::connect_timeout(&session_addr, timeout)?
     } else {
-        // Bound the first attempt so a blackholed NAT port or unroutable IP still leaves
-        // time to fall back to `relay_addr` before the relay's 10s invitation expires.
         let first_timeout = (timeout / 2)
             .min(Duration::from_secs(3))
             .max(Duration::from_millis(100));
@@ -111,7 +101,6 @@ pub fn join_relay_session(
     }
 }
 
-/// Establishes a relayed TCP tunnel to `target_device_id` via `relay_addr` (`relay_device_id`).
 pub fn connect_via_relay(
     identity: &DeviceIdentity,
     relay_addr: SocketAddr,

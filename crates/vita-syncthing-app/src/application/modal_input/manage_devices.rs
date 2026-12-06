@@ -1,7 +1,3 @@
-//! `ManageDevices` modal input: link devices to a share, pause it, switch its read-only mode,
-//! revert its local changes (read only), scan the LAN again with `Triangle` while no device is
-//! known (the automatic scan on opening is `DevicesScan`).
-
 use super::open_add_device_modal;
 use crate::application::{QrScanFlow, ShareCreation, ShareModeService, ShareService, UserCommand};
 use crate::domain::{AppState, ModalDialog, ShareMode, UiText, VISIBLE_DEVICES};
@@ -10,7 +6,6 @@ use crate::infrastructure::{
     BTN_SQUARE, BTN_START, BTN_TRIANGLE, BTN_UP,
 };
 
-/// Handles input in the `ManageDevices` modal; `row` is the device row touched, if any.
 pub fn handle(
     state: &mut AppState,
     repo: &ConfigRepository,
@@ -62,8 +57,6 @@ pub fn handle(
         state.modal = ModalDialog::ConfirmRevertShare { share_idx };
         return UserCommand::None;
     }
-    // Changes apply when the dialog closes (`config_dirty` restarts the worker). With no known
-    // device yet, `Triangle` scans the LAN for Syncthing peers while the dialog stays open.
     if (input.pressed & BTN_TRIANGLE) != 0 && state.devices.is_empty() && !state.sync_in_progress {
         return UserCommand::ScanLan;
     }
@@ -103,7 +96,6 @@ pub fn handle(
     UserCommand::None
 }
 
-/// Closes `ManageDevices`, discarding a share being created that still has no linked device.
 fn close_manage_devices(state: &mut AppState, repo: &ConfigRepository) {
     state.modal = ModalDialog::None;
     ShareCreation::finish(state, repo);

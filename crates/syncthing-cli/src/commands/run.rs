@@ -1,5 +1,3 @@
-//! `run`: the sync daemon.
-
 use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
@@ -13,7 +11,6 @@ use crate::daemon::{run_daemon, ExitPolicy};
 use crate::https_env::https_client_from_env;
 use crate::identity::load_or_create_identity;
 
-/// The configuration, overridden by the command-line flags.
 pub fn daemon_options(config: &Config, args: &RunArgs) -> io::Result<DaemonOptions> {
     let listen = args.listen.as_deref().unwrap_or(&config.listen);
     let listen = if listen.is_empty() || listen.eq_ignore_ascii_case("none") {

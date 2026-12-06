@@ -1,6 +1,3 @@
-//! `Files` page controller (`FilesController`): D-pad focus over the `Up` header button and the
-//! folder rows, scrolling by touch drag, and stale row indexes ignored.
-
 mod common;
 
 use common::{draw, feed, press, rect_of, rects_of, temp_test_dir};
@@ -10,7 +7,6 @@ use vita_syncthing_app::infrastructure::{
     ConfigRepository, InputFrame, TouchDrag, BTN_CROSS, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP,
 };
 
-/// Row index of the item whose path ends with `suffix` (presets may be listed before the folders).
 fn index_of(state: &AppState, suffix: &str) -> usize {
     state
         .picker
@@ -20,7 +16,6 @@ fn index_of(state: &AppState, suffix: &str) -> usize {
         .unwrap_or_else(|| panic!("no row ending with {suffix}"))
 }
 
-/// `Files` tab browsing `dir`, which holds `folders` subfolders named `f00`, `f01`, ...
 fn setup(name: &str, folders: usize) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     for i in 0..folders {
@@ -49,7 +44,6 @@ fn test_down_moves_the_row_selection_and_stops_at_the_last_row() {
     for _ in 0..last + 2 {
         press(&mut state, &repo, BTN_DOWN);
     }
-    // Last row: Down stays on it.
     assert_eq!(state.picker.selected_idx, last);
     press(&mut state, &repo, BTN_UP);
     assert_eq!(state.picker.selected_idx, last - 1);
@@ -62,10 +56,8 @@ fn test_up_from_the_first_row_focuses_the_up_button_and_down_returns_to_it() {
     press(&mut state, &repo, BTN_UP);
     assert!(state.is_header_focused(ActiveTab::FolderPicker));
     assert_eq!(state.picker.selected_idx, 0);
-    // Up on the header does nothing more.
     press(&mut state, &repo, BTN_UP);
     assert!(state.is_header_focused(ActiveTab::FolderPicker));
-    // Down leaves the header for the first row, which keeps its selection.
     press(&mut state, &repo, BTN_DOWN);
     assert!(!state.is_header_focused(ActiveTab::FolderPicker));
     assert_eq!(state.picker.selected_idx, 0);
@@ -89,7 +81,6 @@ fn test_right_opens_the_focused_row_and_cross_on_the_up_button_goes_back() {
     state.picker.selected_idx = index_of(&state, "/f01");
     press(&mut state, &repo, BTN_RIGHT);
     assert_eq!(state.picker.current_dir, format!("{dir}/f01"));
-    // Up from the first row of the subfolder, Cross on the header button.
     press(&mut state, &repo, BTN_UP);
     press(&mut state, &repo, BTN_UP);
     assert!(state.is_header_focused(ActiveTab::FolderPicker));
@@ -130,7 +121,6 @@ fn test_dragging_over_the_list_scrolls_it_without_selecting() {
         (area.rect.x + area.rect.w / 2) as usize,
         (area.rect.y + area.rect.h / 2) as usize,
     );
-    // Finger moved up by two rows: the list scrolls by two rows.
     let drag = |total_dy: i32, started: bool| InputFrame {
         touch_drag: Some(TouchDrag {
             start,
@@ -145,7 +135,6 @@ fn test_dragging_over_the_list_scrolls_it_without_selecting() {
     assert_eq!(state.picker.top_idx, 2);
     assert_eq!(state.picker.selected_idx, 2);
     assert_eq!(state.picker.current_dir, dir);
-    // Finger back down by one row.
     feed(&mut state, &repo, drag(-area.step, false));
     assert_eq!(state.picker.top_idx, 1);
     let _ = std::fs::remove_dir_all(&dir);
@@ -155,7 +144,6 @@ fn test_dragging_over_the_list_scrolls_it_without_selecting() {
 fn test_row_index_of_a_stale_frame_is_ignored() {
     let (dir, repo, mut state) = setup("files-stale", 3);
     let rect = rect_of(&mut state, UiAction::PickerSelect(2));
-    // The listing shrinks after the frame was drawn: the old row no longer exists.
     state.picker.items.truncate(1);
     state.picker.selected_idx = 0;
     let before = state.picker.current_dir.clone();
@@ -179,7 +167,6 @@ fn test_row_index_of_a_stale_frame_is_ignored() {
 #[test]
 fn test_tapping_a_row_selects_it_and_the_open_chip_enters_it() {
     let (dir, repo, mut state) = setup("files-tap", 3);
-    // A plain folder row: presets are shares to create, not folders to enter.
     let idx = state
         .picker
         .items
@@ -187,7 +174,6 @@ fn test_tapping_a_row_selects_it_and_the_open_chip_enters_it() {
         .position(|item| !item.is_preset && item.path.starts_with(&dir) && item.path != dir)
         .unwrap();
     let target = state.picker.items[idx].path.clone();
-    // Scroll the window so that the row is on screen.
     state.picker.selected_idx = idx;
     state.picker.clamp_scroll();
     let rows = rects_of(&mut state, UiAction::PickerSelect(idx));
@@ -195,7 +181,6 @@ fn test_tapping_a_row_selects_it_and_the_open_chip_enters_it() {
     common::tap_rect(&mut state, &repo, rows[0]);
     assert_eq!(state.picker.selected_idx, idx);
     assert_eq!(state.picker.current_dir, dir);
-    // Once selected, the row's `Open` chip enters it.
     common::tap_action(&mut state, &repo, UiAction::PickerOpen(idx));
     assert_eq!(state.picker.current_dir, target);
     let _ = std::fs::remove_dir_all(&dir);

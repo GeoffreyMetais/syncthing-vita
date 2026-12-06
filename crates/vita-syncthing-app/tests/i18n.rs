@@ -1,5 +1,3 @@
-//! Tests for `ui::i18n` multi-language catalogs, language switching, and formatters.
-
 use vita_syncthing_app::domain::Language;
 use vita_syncthing_app::infrastructure::detect_system_language;
 use vita_syncthing_app::ui::i18n;
@@ -28,21 +26,18 @@ fn test_localized_catalogs_and_formatters() {
     let de = i18n::strings(Language::German);
     let it = i18n::strings(Language::Italian);
 
-    // Common actions vary across languages
     assert_eq!(en.action_cancel, "Cancel");
     assert_eq!(fr.action_cancel, "Annuler");
     assert_eq!(es.action_cancel, "Cancelar");
     assert_eq!(de.action_cancel, "Abbrechen");
     assert_eq!(it.action_cancel, "Annulla");
 
-    // Screen titles vary
     assert_eq!(en.dashboard_title, "Overview");
     assert_eq!(fr.dashboard_title, "Aperçu");
     assert_eq!(es.dashboard_title, "Resumen");
     assert_eq!(de.dashboard_title, "Übersicht");
     assert_eq!(it.dashboard_title, "Panoramica");
 
-    // Dynamic formatting varies
     assert_eq!(
         en.fmt_active_shares_devices(2, 3),
         "2 active share(s) · 3 known device(s)"
@@ -72,7 +67,6 @@ fn test_localized_catalogs_and_formatters() {
 
 #[test]
 fn test_system_language_detection_fallback() {
-    // When no LANG env var is recognized, fallback is English
     let lang = detect_system_language();
     assert!(Language::ALL.contains(&lang));
 }

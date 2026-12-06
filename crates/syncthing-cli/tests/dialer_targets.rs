@@ -1,6 +1,3 @@
-//! Dialer helpers: resolving configured addresses, the retry jitter, the ordered list of
-//! endpoints tried for a device, and the labels used in the logs.
-
 mod common;
 
 use std::net::SocketAddr;

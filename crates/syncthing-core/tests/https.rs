@@ -1,7 +1,3 @@
-//! HTTPS infrastructure connections: `HttpsServer` URL parsing, certificate pinning
-//! (`PinnedOrWebPkiVerifier`, `SyncthingServerVerifier`, `SyncthingClientVerifier`), a real
-//! pinned HTTPS exchange, the HTTP/1.1 response parser and the JSON helpers.
-
 mod common;
 
 use std::sync::{Arc, Mutex};
@@ -28,7 +24,6 @@ use syncthing_core::{DeviceId, DeviceIdentity};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The `PinnedOrWebPkiVerifier` used by `open_https_stream`, with the public roots.
 fn pinned_verifier(pin: Option<DeviceId>) -> PinnedOrWebPkiVerifier {
     let roots = Arc::new(RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
@@ -49,10 +44,6 @@ fn cert_of(identity: &DeviceIdentity) -> CertificateDer<'static> {
 fn server_name() -> ServerName<'static> {
     ServerName::try_from("discovery.test").expect("server name")
 }
-
-// ---------------------------------------------------------------------------
-// URL parsing
-// ---------------------------------------------------------------------------
 
 #[test]
 fn parse_defaults_to_port_443_and_root_path() {
@@ -136,7 +127,6 @@ fn parse_rejects_invalid_urls() {
         "https://example.org:/".to_owned(),
         "https://example.org:99999/".to_owned(),
         "https://example.org/?id=not$a!device".to_owned(),
-        // A short ID can never match the full certificate hash.
         "https://example.org/?id=MFZWI3D".to_owned(),
         "https://example.org/?id=".to_owned(),
         format!("https://[::1/?id={id}"),
@@ -173,10 +163,6 @@ fn host_header_brackets_ipv6_literals() {
 fn parse_rejects_empty_host() {
     assert!(HttpsServer::parse("https://:443/").is_none());
 }
-
-// ---------------------------------------------------------------------------
-// Certificate verification
-// ---------------------------------------------------------------------------
 
 #[test]
 fn pinned_verifier_accepts_the_pinned_self_signed_certificate() {
@@ -252,16 +238,11 @@ fn syncthing_client_verifier_accepts_any_self_signed_certificate_and_records_its
         .verify_client_cert(&cert_of(&client), &[], UnixTime::now())
         .expect("self-signed client certificate accepted");
 
-    // The DeviceId is the SHA-256 of the certificate.
     let mut digest = [0u8; 32];
     digest.copy_from_slice(&Sha256::digest(&client.cert_der));
     assert_eq!(client.device_id, DeviceId(digest));
     assert_eq!(*observed.lock().unwrap(), Some(client.device_id));
 }
-
-// ---------------------------------------------------------------------------
-// Real HTTPS exchanges against a local pinned server
-// ---------------------------------------------------------------------------
 
 #[test]
 fn https_request_accepts_the_pinned_server() {
@@ -352,10 +333,6 @@ fn https_request_rejects_an_unpinned_self_signed_server() {
     assert!(!reached);
 }
 
-// ---------------------------------------------------------------------------
-// HTTP/1.1 response parsing
-// ---------------------------------------------------------------------------
-
 #[test]
 fn parse_http_response_reads_status_headers_and_body() {
     let raw = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nReannounce-After: 1800\r\n\r\n{\"a\":1}";
@@ -408,7 +385,6 @@ fn parse_http_response_truncated_chunk_does_not_panic() {
 
 #[test]
 fn parse_http_response_chunk_size_inside_a_character_does_not_panic() {
-    // "ä" is two bytes: a chunk size of 1 ends inside the character.
     let raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\n\u{e4}\r\n";
     let response = parse_http_response(raw).expect("valid response");
     assert!(response.body.starts_with('\u{e4}'));
@@ -427,10 +403,6 @@ fn parse_http_response_rejects_malformed_status_lines() {
     assert!(parse_http_response("HTTP/1.1 abc OK\r\n\r\n").is_none());
     assert!(parse_http_response("").is_none());
 }
-
-// ---------------------------------------------------------------------------
-// JSON helpers
-// ---------------------------------------------------------------------------
 
 #[test]
 fn json_string_array_reads_a_flat_list_with_spacing() {
@@ -492,10 +464,6 @@ fn json_string_values_unescapes_slashes() {
 fn json_string_values_missing_key_is_empty() {
     assert!(json_string_values(r#"{"relays":[]}"#, "url").is_empty());
 }
-
-// ---------------------------------------------------------------------------
-// Address family filtering for connect_any
-// ---------------------------------------------------------------------------
 
 #[test]
 fn select_connect_addrs_filters_ipv6_when_ipv4_only_and_preserves_order() {

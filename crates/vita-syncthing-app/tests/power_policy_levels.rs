@@ -1,5 +1,3 @@
-//! Power policy boundaries: standby blocking and CPU clock levels at the exact grace limits.
-
 use std::time::Duration;
 
 use vita_syncthing_app::application::power_policy::{
@@ -18,10 +16,8 @@ fn clock_frequencies_match_the_three_levels() {
 
 #[test]
 fn standby_is_blocked_up_to_exactly_the_transfer_grace() {
-    // Only a running sync blocks standby.
     assert!(!should_block_standby(false, true, Some(Duration::ZERO)));
 
-    // On battery the grace period is inclusive at its end, and over after it.
     assert!(should_block_standby(true, false, Some(Duration::ZERO)));
     assert!(should_block_standby(true, false, Some(TRANSFER_GRACE)));
     assert!(!should_block_standby(
@@ -30,7 +26,6 @@ fn standby_is_blocked_up_to_exactly_the_transfer_grace() {
         Some(TRANSFER_GRACE + ONE_MS)
     ));
 
-    // Charging blocks standby whatever the transfer age, even without a transfer.
     assert!(should_block_standby(
         true,
         true,
@@ -66,7 +61,6 @@ fn full_clock_follows_the_transfer_grace_boundary() {
 
 #[test]
 fn medium_clock_follows_the_interactive_grace_and_the_camera() {
-    // Input within the grace (inclusive) runs at medium speed.
     assert_eq!(
         cpu_clock(false, None, CPU_INTERACTIVE_GRACE, false),
         CpuClock::Medium
@@ -80,13 +74,11 @@ fn medium_clock_follows_the_interactive_grace_and_the_camera() {
         CpuClock::Medium
     );
 
-    // The QR scanner keeps the medium clock even without input.
     assert_eq!(
         cpu_clock(false, None, Duration::from_secs(600), true),
         CpuClock::Medium
     );
 
-    // Full speed still wins over the camera and the input.
     assert_eq!(cpu_clock(true, None, Duration::ZERO, true), CpuClock::Full);
     assert_eq!(
         cpu_clock(false, Some(Duration::ZERO), Duration::ZERO, true),

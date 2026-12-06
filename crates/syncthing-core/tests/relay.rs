@@ -1,5 +1,3 @@
-//! Syncthing Relay Protocol v1 wire codec and session join integration tests.
-
 mod common;
 
 use std::io::{self, Cursor, Read, Write};
@@ -48,7 +46,6 @@ fn test_encode_connect_and_join_requests_have_valid_xdr_headers() {
     let join = encode_join_session_request(key);
     let (msg_type, len) = decode_header(join[..12].try_into().unwrap()).unwrap();
     assert_eq!(msg_type, RelayMsgType::JoinSessionRequest);
-    // 4-byte length + 10-byte key + 2-byte XDR padding = 16
     assert_eq!(len, 16);
     assert_eq!(join.len(), 12 + 16);
     assert_eq!(&join[26..28], &[0, 0]);
@@ -127,7 +124,6 @@ fn test_session_invitation_ip_fallback() {
         make_inv(Ipv6Addr::LOCALHOST.octets().to_vec()).session_ip(fallback),
         IpAddr::V6(Ipv6Addr::LOCALHOST)
     );
-    // Go's `strelaysrv` encodes IPv4 addresses as 16-byte IPv4-mapped IPv6 (`::ffff:a.b.c.d`).
     assert_eq!(
         make_inv(
             Ipv4Addr::new(37, 27, 252, 54)
@@ -211,7 +207,6 @@ fn test_join_relay_session_falls_back_to_relay_addr_when_invited_port_fails() {
         stream.write_all(b"FALLBACK").unwrap();
     });
 
-    // Simulates a NAT-forwarded relay whose invitation advertises its internal port.
     let inv = SessionInvitation {
         from: vec![0x33; 32],
         key: b"nat-key!".to_vec(),
@@ -227,22 +222,16 @@ fn test_join_relay_session_falls_back_to_relay_addr_when_invited_port_fails() {
     server.join().unwrap();
 }
 
-/// An opaque length larger than the payload (up to `u32::MAX`, which wraps a 32-bit `usize`
-/// addition) is a truncated message, never a panic.
 #[test]
 fn test_decode_payload_rejects_oversized_opaque_length() {
     for len in [5u32, u32::MAX - 2, u32::MAX] {
         let mut payload = Vec::new();
-        payload.extend_from_slice(&0u32.to_be_bytes()); // Response code
-        payload.extend_from_slice(&len.to_be_bytes()); // message length
+        payload.extend_from_slice(&0u32.to_be_bytes());
+        payload.extend_from_slice(&len.to_be_bytes());
         payload.extend_from_slice(b"ok");
         assert!(decode_payload(RelayMsgType::Response, &payload).is_err());
     }
 }
-
-// ---------------------------------------------------------------------------
-// Join request, keep-alive frames and generic message reading
-// ---------------------------------------------------------------------------
 
 #[test]
 fn test_encode_join_relay_request_is_type_2_with_empty_token() {
@@ -286,25 +275,20 @@ fn test_read_relay_message_decodes_ping_and_pong() {
 
 #[test]
 fn test_read_relay_message_rejects_truncated_and_invalid_frames() {
-    // Truncated header.
     assert!(read_relay_message(&mut Cursor::new(vec![0x9E, 0x79])).is_err());
 
-    // Response announcing 8 payload bytes, only 2 present.
     let mut truncated = frame_relay_msg(RelayMsgType::Response, &[0; 8]);
     truncated.truncate(14);
     assert!(read_relay_message(&mut Cursor::new(truncated)).is_err());
 
-    // Bad magic.
     let mut bad_magic = encode_pong();
     bad_magic[0] ^= 0xFF;
     assert!(read_relay_message(&mut Cursor::new(bad_magic)).is_err());
 
-    // Unknown message type 99.
     let mut unknown_type = encode_ping();
     unknown_type[4..8].copy_from_slice(&99i32.to_be_bytes());
     assert!(read_relay_message(&mut Cursor::new(unknown_type)).is_err());
 
-    // Payload length above the 65536-byte limit.
     let mut oversized = encode_ping();
     oversized[8..12].copy_from_slice(&65_537i32.to_be_bytes());
     assert!(read_relay_message(&mut Cursor::new(oversized)).is_err());
@@ -312,13 +296,8 @@ fn test_read_relay_message_rejects_truncated_and_invalid_frames() {
 
 #[test]
 fn test_join_relay_request_is_not_a_server_message() {
-    // Only the client sends JoinRelayRequest: the relay answer decoder rejects it.
     assert!(decode_payload(RelayMsgType::JoinRelayRequest, &[0; 4]).is_err());
 }
-
-// ---------------------------------------------------------------------------
-// Public relay pool
-// ---------------------------------------------------------------------------
 
 #[test]
 fn test_parse_relay_pool_json_keeps_only_relay_urls() {
@@ -347,14 +326,8 @@ fn test_parse_relay_pool_json_empty_or_invalid_is_empty() {
     assert!(parse_relay_pool_json("not json at all").is_empty());
 }
 
-// ---------------------------------------------------------------------------
-// RelayListener (permanent join, invitations, keep-alive) against a fake relay
-// ---------------------------------------------------------------------------
-
 const LISTENER_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Reads one frame without decoding its payload: the fake relay also receives the
-/// client-only `JoinRelayRequest`, which `decode_payload` does not accept from a server.
 fn read_raw_frame(stream: &mut ServerStream) -> io::Result<(RelayMsgType, Vec<u8>)> {
     let mut header = [0u8; 12];
     stream.read_exact(&mut header)?;
@@ -516,7 +489,6 @@ fn test_relay_listener_poll_without_invitation_returns_none() {
     let relay = spawn_tls_server(relay_identity, RELAY_ALPN, true, |stream| {
         read_raw_frame(stream).expect("JoinRelayRequest");
         send_frame(stream, &response_frame(0, "success")).expect("Response");
-        // Keeps the relay connected while the client polls.
         thread::sleep(Duration::from_millis(800));
     });
     let mut listener = RelayListener::join(
@@ -553,7 +525,6 @@ fn test_relay_listener_reports_a_closed_relay_connection() {
     let relay = spawn_tls_server(relay_identity, RELAY_ALPN, true, |stream| {
         read_raw_frame(stream).expect("JoinRelayRequest");
         send_frame(stream, &response_frame(0, "success")).expect("Response");
-        // The relay closes the connection when this returns.
     });
     let mut listener = RelayListener::join(
         &test_identity(0x3D),

@@ -1,7 +1,3 @@
-//! Local Discovery v4 (UDP 21027): broadcasts our announcement periodically, listens
-//! continuously, and answers a device's announcement directly (the PS Vita app only listens
-//! for a moment after its own broadcast).
-
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::Arc;
@@ -17,18 +13,13 @@ use super::timing::{
     LAN_ANNOUNCE_INTERVAL, LAN_RECV_TIMEOUT, LAN_REPLY_INTERVAL, MAX_LAN_REPLIES_TO_UNKNOWN,
 };
 
-/// A device heard on the LAN.
 #[derive(Debug, Clone)]
 pub struct LanPeer {
     pub id: DeviceId,
-    /// Where the announcement came from.
     pub source: SocketAddr,
-    /// Its TCP addresses (unspecified IPs replaced with the source IP).
     pub addrs: Vec<SocketAddr>,
 }
 
-/// Binds `0.0.0.0:port` with `SO_REUSEADDR` and `SO_REUSEPORT`: every socket bound this way
-/// on the computer receives the broadcasts sent to the port.
 fn bind_shared(port: u16) -> io::Result<UdpSocket> {
     use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 
@@ -43,8 +34,6 @@ fn bind_shared(port: u16) -> io::Result<UdpSocket> {
     Ok(socket.into())
 }
 
-/// Our announcement: `tcp://0.0.0.0:<port>` when we listen (peers substitute the address the
-/// packet came from), nothing otherwise.
 pub fn our_announce(id: DeviceId, listen_port: Option<u16>) -> Announce {
     Announce {
         id,
@@ -58,19 +47,13 @@ pub fn our_announce(id: DeviceId, listen_port: Option<u16>) -> Announce {
     }
 }
 
-/// Minimum delay between two direct answers to the same device.
 fn reply_interval() -> Duration {
     LAN_ANNOUNCE_INTERVAL.max(LAN_REPLY_INTERVAL)
 }
 
-/// When to answer an announcement directly: at most once per reply interval per device. Only
-/// the answers of the last interval are remembered: every configured device, and at most
-/// [`MAX_LAN_REPLIES_TO_UNKNOWN`] other devices (announcements are not authenticated: anyone
-/// can announce any number of IDs), so configured devices are always answered.
 #[derive(Debug, Default)]
 pub struct ReplySchedule {
     configured: Vec<DeviceId>,
-    /// Last direct answer per device, within the reply interval.
     last: Vec<(DeviceId, Instant)>,
 }
 
@@ -82,7 +65,6 @@ impl ReplySchedule {
         }
     }
 
-    /// `true` if `id`'s announcement heard at `now` must be answered (the answer is recorded).
     pub fn is_due(&mut self, id: DeviceId, now: Instant) -> bool {
         let interval = reply_interval();
         self.last
@@ -104,18 +86,15 @@ impl ReplySchedule {
         true
     }
 
-    /// Number of answers remembered.
     pub fn len(&self) -> usize {
         self.last.len()
     }
 
-    /// `true` when no answer is remembered.
     pub fn is_empty(&self) -> bool {
         self.last.is_empty()
     }
 }
 
-/// The Local Discovery socket and its schedule.
 pub struct LanBeacon {
     socket: UdpSocket,
     announce: Announce,
@@ -124,10 +103,6 @@ pub struct LanBeacon {
 }
 
 impl LanBeacon {
-    /// Binds UDP 21027, shared with the other programs listening on it (Syncthing, another
-    /// instance: each one receives the broadcasts). When a program holds it exclusively,
-    /// falls back to a random port: our broadcasts still go out and direct answers still come
-    /// back, but other devices' broadcasts are missed.
     pub fn bind(announce: Announce) -> io::Result<Self> {
         let socket = match bind_shared(DISCOVERY_PORT) {
             Ok(s) => s,
@@ -148,17 +123,14 @@ impl LanBeacon {
         })
     }
 
-    /// The configured devices: always answered (see [`ReplySchedule`]).
     pub fn set_configured(&mut self, configured: Vec<DeviceId>) {
         self.replies = ReplySchedule::new(configured);
     }
 
-    /// The UDP port actually bound (21027 unless another program holds it exclusively).
     pub fn local_port(&self) -> io::Result<u16> {
         Ok(self.socket.local_addr()?.port())
     }
 
-    /// Broadcasts our announcement on the global and `/24` subnet broadcast addresses.
     fn broadcast(&mut self) {
         let packet = self.announce.encode_packet();
         let global = SocketAddr::new(IpAddr::V4(Ipv4Addr::BROADCAST), DISCOVERY_PORT);
@@ -174,7 +146,6 @@ impl LanBeacon {
         self.last_broadcast = Some(Instant::now());
     }
 
-    /// Answers `peer` directly, at most once per announcement interval.
     fn reply(&mut self, peer: &LanPeer) {
         if self.replies.is_due(peer.id, Instant::now()) {
             let _ = self
@@ -183,8 +154,6 @@ impl LanBeacon {
         }
     }
 
-    /// Broadcasts if due, then waits up to the receive timeout for one announcement from
-    /// another device (answered directly).
     pub fn step(&mut self) -> Option<LanPeer> {
         if self
             .last_broadcast
@@ -208,8 +177,6 @@ impl LanBeacon {
     }
 }
 
-/// Runs Local Discovery until a stop is requested, recording the addresses of the devices
-/// heard and reporting unknown ones once.
 pub fn run_lan_discovery(ctx: Arc<DaemonContext>) {
     let port = *ctx.listen_port.lock().unwrap_or_else(|p| p.into_inner());
     let mut beacon = match LanBeacon::bind(our_announce(ctx.identity.device_id, port)) {
@@ -251,8 +218,6 @@ pub fn run_lan_discovery(ctx: Arc<DaemonContext>) {
     }
 }
 
-/// Addresses for display; a device announcing none (the PS Vita app never listens) is shown
-/// by its source address.
 pub fn format_addrs(addrs: &[SocketAddr], source: SocketAddr) -> String {
     if addrs.is_empty() {
         format!("no address (heard from {})", source.ip())

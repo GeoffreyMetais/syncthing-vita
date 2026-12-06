@@ -1,7 +1,3 @@
-//! Rear-camera QR scanner (`SceCamera`): a background thread captures `640x360` frames,
-//! publishes a greyscale preview for the viewfinder and decodes QR codes with `QrDecoder`.
-//! On hosts (and consoles without a camera, like the PlayStation TV) it reports an error event.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -9,23 +5,17 @@ use std::thread::JoinHandle;
 
 use crate::domain::CameraPreview;
 
-/// Camera capture size (`SCE_CAMERA_RESOLUTION_640_360`).
 pub const CAMERA_W: usize = 640;
 pub const CAMERA_H: usize = 360;
 
-/// Stack of the capture / decode thread (`quircs` keeps its large buffers on the heap).
 const SCAN_THREAD_STACK: usize = 1024 * 1024;
 
-/// Event produced by the scanner thread.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QrScanEvent {
-    /// Text payload of a decoded QR code (reported once until a different code is seen).
     Payload(String),
-    /// The camera could not be opened or stopped delivering frames.
     CameraError(String),
 }
 
-/// Latest frame shared between the scanner thread and the UI thread.
 struct SharedFrame {
     seq: u64,
     gray: Vec<u8>,
@@ -39,7 +29,6 @@ struct Running {
     seen_seq: u64,
 }
 
-/// Starts / stops the camera scanner thread and relays its frames and events.
 pub struct QrScanner {
     running: Option<Running>,
 }
@@ -49,7 +38,6 @@ impl QrScanner {
         Self { running: None }
     }
 
-    /// Runs the camera while `active` is true and releases it as soon as it becomes false.
     pub fn set_active(&mut self, active: bool) {
         match (active, self.running.is_some()) {
             (true, false) => self.running = Some(Self::start()),
@@ -58,7 +46,6 @@ impl QrScanner {
         }
     }
 
-    /// Copies a new preview frame into `preview` (if any) and returns the next scanner event.
     pub fn poll(&mut self, preview: &mut CameraPreview) -> Option<QrScanEvent> {
         let running = self.running.as_mut()?;
         if let Ok(frame) = running.frame.lock() {
@@ -127,7 +114,6 @@ impl Drop for QrScanner {
     }
 }
 
-/// Publishes `gray` as the latest preview frame.
 #[cfg(target_os = "vita")]
 fn publish_frame(shared: &Mutex<SharedFrame>, gray: &[u8]) {
     if let Ok(mut frame) = shared.lock() {
@@ -137,7 +123,6 @@ fn publish_frame(shared: &Mutex<SharedFrame>, gray: &[u8]) {
     }
 }
 
-/// Decodes `gray` and sends a payload event when a new QR code appears in view.
 #[cfg(target_os = "vita")]
 fn decode_frame(
     decoder: &mut crate::infrastructure::QrDecoder,
@@ -206,14 +191,8 @@ mod vita_camera {
     const SCE_CAMERA_FRAMERATE_30_FPS: u16 = 30;
     const SCE_CAMERA_READ_BLOCKING: c_int = 0;
 
-    // The camera writes frames by DMA: use physically contiguous / uncached memory.
-    const MEMBLOCK_TYPES: [c_uint; 3] = [
-        0x0940_8060, // SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW
-        0x0C80_D060, // SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_PHYCONT_NC_RW
-        0x0C20_8060, // SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE
-    ];
+    const MEMBLOCK_TYPES: [c_uint; 3] = [0x0940_8060, 0x0C80_D060, 0x0C20_8060];
     const FRAME_BYTES: usize = CAMERA_W * CAMERA_H * 4;
-    /// 1 MiB satisfies the alignment of every memory block type above.
     const BLOCK_SIZE: usize = (FRAME_BYTES + 0xF_FFFF) & !0xF_FFFF;
 
     #[repr(C)]
@@ -276,7 +255,6 @@ mod vita_camera {
         fn sceKernelFreeMemBlock(uid: c_int) -> c_int;
     }
 
-    /// Open and streaming rear camera writing `640x360` ABGR frames into a DMA buffer.
     pub struct RearCamera {
         block_uid: c_int,
         base: *mut u8,
@@ -320,7 +298,6 @@ mod vita_camera {
             Ok(Self { block_uid, base })
         }
 
-        /// Waits for the next frame and converts it to luma into `gray` (`640 * 360` bytes).
         pub fn read_gray(&mut self, gray: &mut [u8]) -> bool {
             let mut read = SceCameraRead {
                 size: std::mem::size_of::<SceCameraRead>() as u32,
@@ -341,7 +318,6 @@ mod vita_camera {
             }
             let pixels = unsafe { std::slice::from_raw_parts(self.base, FRAME_BYTES) };
             for (dst, px) in gray.iter_mut().zip(pixels.chunks_exact(4)) {
-                // Bytes are R, G, B, A (`SCE_CAMERA_FORMAT_ABGR`, little-endian)
                 let luma = 77 * px[0] as u32 + 150 * px[1] as u32 + 29 * px[2] as u32;
                 *dst = (luma >> 8) as u8;
             }

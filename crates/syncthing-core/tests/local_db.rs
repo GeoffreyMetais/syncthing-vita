@@ -1,5 +1,3 @@
-//! Persistent folder database text format.
-
 mod common;
 
 use syncthing_core::local_db::{FolderDb, LocalEntry};
@@ -38,8 +36,6 @@ fn test_db_serialization_roundtrip() {
     assert_eq!(parsed.entries, db.entries);
 }
 
-/// Recording downloaded files does not rewrite the whole database for each of them; the
-/// pending records are saved by `flush_folder_db`.
 #[test]
 fn test_downloaded_files_are_saved_in_batches() {
     use syncthing_core::{BepFileInfo, BepVersionCounter, DeviceId, FsSyncStorage};
@@ -48,7 +44,6 @@ fn test_downloaded_files_are_saved_in_batches() {
     let own_id = DeviceId([0x33; 32]);
     let root = storage.folder_root("f");
     std::fs::create_dir_all(&root).unwrap();
-    // Loads (and saves) the fresh database.
     storage.build_local_index("f", own_id, &[]).unwrap();
     let db_file = storage.db_path("f");
     let saved = || std::fs::read_to_string(&db_file).unwrap_or_default();
@@ -109,7 +104,6 @@ fn block(offset: i64, size: i32, hash: u8) -> BepBlockInfo {
     }
 }
 
-/// The wire view of an entry: tombstones and directories carry no size and no blocks.
 #[test]
 fn test_file_info_drops_size_and_blocks_of_tombstones_and_directories() {
     let live = entry("live.bin", false, false, 4, vec![block(0, 4, 1)]);
@@ -130,8 +124,6 @@ fn test_file_info_drops_size_and_blocks_of_tombstones_and_directories() {
     assert_eq!((info.modified_s, info.sequence), (5, 0));
 }
 
-/// Same content means the same type, deletion state, size and block hashes; a block of the
-/// same hash but another size, or a missing block, is another content.
 #[test]
 fn test_content_equals_compares_type_state_size_and_blocks() {
     use syncthing_core::BepFileInfo;
@@ -150,19 +142,16 @@ fn test_content_equals_compares_type_state_size_and_blocks() {
     let file = entry("x", false, false, 4, vec![block(0, 4, 1)]);
     assert!(file.content_equals(&info(false, false, 4, vec![block(0, 4, 1)])));
 
-    // Deletion state: a tombstone only matches a tombstone.
     let tomb = entry("x", false, true, 0, Vec::new());
     assert!(!file.content_equals(&info(false, true, 0, Vec::new())));
     assert!(!tomb.content_equals(&info(false, false, 0, Vec::new())));
     assert!(tomb.content_equals(&info(false, true, 0, Vec::new())));
 
-    // Type: a directory never matches a file, even with equal fields.
     let dir = entry("x", true, false, 0, Vec::new());
     assert!(!dir.content_equals(&info(false, false, 0, Vec::new())));
     assert!(!file.content_equals(&info(true, false, 0, Vec::new())));
     assert!(dir.content_equals(&info(true, false, 0, Vec::new())));
 
-    // Size, block count, block size and block hash each decide on their own.
     assert!(!file.content_equals(&info(false, false, 5, vec![block(0, 4, 1)])));
     let two = entry("x", false, false, 4, vec![block(0, 2, 1), block(2, 2, 2)]);
     assert!(!two.content_equals(&info(false, false, 4, vec![block(0, 2, 1)])));
@@ -170,7 +159,6 @@ fn test_content_equals_compares_type_state_size_and_blocks() {
     assert!(!file.content_equals(&info(false, false, 4, vec![block(0, 4, 2)])));
 }
 
-/// Touching the disk time records it without a new sequence number; unknown names are ignored.
 #[test]
 fn test_touch_disk_mtime_keeps_the_sequence() {
     let mut db = FolderDb::new("f", DeviceId([7; 32]));

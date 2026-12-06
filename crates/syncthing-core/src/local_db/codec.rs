@@ -1,12 +1,9 @@
-//! On-disk text format of a [`FolderDb`] (`#vita-db-v1`, one tab-separated line per entry).
-
 use std::collections::HashMap;
 
 use super::{FolderDb, LocalEntry};
 use crate::bep::{BepBlockInfo, BepVersionCounter};
 
 impl FolderDb {
-    /// Serializes the database to its persistent text form.
     pub fn serialize(&self) -> String {
         let mut out = format!("#vita-db-v1\t{:x}\t{}\n", self.index_id, self.max_sequence);
         for e in self.sorted_entries() {
@@ -67,7 +64,6 @@ impl FolderDb {
         out
     }
 
-    /// Parses the persistent text form; `None` if the header is missing or invalid.
     pub fn parse(text: &str) -> Option<Self> {
         let mut lines = text.lines();
         let header: Vec<&str> = lines.next()?.split('\t').collect();
@@ -85,9 +81,6 @@ impl FolderDb {
             if p.len() < 9 {
                 continue;
             }
-            // Backwards compatibility:
-            // - extended 10-column format: column 8 starts with `m:` and column 9 is `name`
-            // - legacy 9-column format: column 8 (and any trailing tabs) is `name`
             let (meta_col, name_col) = if p.len() == 10 && p[8].starts_with("m:") {
                 (Some(&p[8][2..]), p[9].to_owned())
             } else {

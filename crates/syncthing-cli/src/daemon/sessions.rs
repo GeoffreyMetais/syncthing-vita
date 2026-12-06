@@ -1,6 +1,3 @@
-//! Running a BEP session with a configured device over any link (dialed TCP, accepted TCP,
-//! relay in either direction), one session per device at a time.
-
 use std::io;
 use std::net::{SocketAddr, TcpStream};
 use std::sync::Arc;
@@ -14,36 +11,27 @@ use super::context::{DaemonContext, KnownPeer};
 use super::events::handle_event;
 use super::timing::CONNECT_TIMEOUT;
 
-/// How a session reaches its peer.
 pub enum Link {
-    /// We dial `addr`.
     Dial(SocketAddr),
-    /// We joined a relay session as the TLS client (`addr` is the relay's).
-    RelayClient { tcp: TcpStream, addr: SocketAddr },
-    /// The peer connected to us (TCP listener, or relay session as the TLS server).
+    RelayClient {
+        tcp: TcpStream,
+        addr: SocketAddr,
+    },
     Incoming {
         stream: Box<IncomingBepStream>,
         addr: SocketAddr,
     },
 }
 
-/// How a session ended, to choose the retry delay.
 #[derive(Debug)]
 pub enum SessionEnd {
-    /// The session ran (and ended: stop, connection lost).
     Ran,
-    /// The peer does not accept us yet (it answered no `Hello` or no `ClusterConfig`).
     NotAccepted(String),
-    /// The peer closed the session with this reason (e.g. it is shutting down) before the
-    /// session was fully established.
     ClosedByPeer(String),
-    /// Another session with this device already runs.
     AlreadyConnected,
     Failed(io::Error),
 }
 
-/// Runs a session with `peer` over `link` until it ends; the device's session slot is held
-/// meanwhile, so a second link to the same device is dropped.
 pub fn run_session(ctx: &DaemonContext, peer: &KnownPeer, link: Link) -> SessionEnd {
     if !ctx.table().claim(peer.id) {
         return SessionEnd::AlreadyConnected;

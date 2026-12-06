@@ -1,6 +1,3 @@
-//! Incoming sessions (`tls::accept_bep_tls_stream` + `session::accept_and_sync`): two
-//! `syncthing-core` devices, one listening and one dialing, synchronize a folder both ways.
-
 mod common;
 
 use std::net::TcpListener;
@@ -20,7 +17,6 @@ use syncthing_core::{
 const TIMEOUT: Duration = Duration::from_secs(4);
 const FOLDER: &str = "shared";
 
-/// Short rescan interval so a file created during the session is published quickly.
 fn fast_control() -> Arc<SyncControl> {
     SyncControl::with_tuning(SyncTuning {
         rescan_interval: Duration::from_millis(300),
@@ -28,7 +24,6 @@ fn fast_control() -> Arc<SyncControl> {
     })
 }
 
-/// A storage sharing `FOLDER` (at `root/data`) with `peer`, announced in our `ClusterConfig`.
 fn storage_sharing_with(root: &Path, peer: DeviceId) -> FsSyncStorage {
     let data = root.join("data");
     std::fs::create_dir_all(&data).unwrap();
@@ -111,7 +106,6 @@ fn test_listener_and_dialer_sync_a_folder_both_ways() {
         connect_and_sync(&params, addr, |_| {}).unwrap()
     });
 
-    // Dialer -> listener: the file present before the session.
     assert!(
         wait_for_file(
             &listener_dir.join("data/from_dialer.txt"),
@@ -120,7 +114,6 @@ fn test_listener_and_dialer_sync_a_folder_both_ways() {
         ),
         "the listener did not receive the dialer's file"
     );
-    // Listener -> dialer: a file created while the session runs (picked up by a rescan).
     std::fs::write(listener_dir.join("data/from_listener.txt"), b"hi back").unwrap();
     listener_control.request_rescan();
     assert!(
@@ -132,10 +125,6 @@ fn test_listener_and_dialer_sync_a_folder_both_ways() {
         "the dialer did not receive the listener's file"
     );
 
-    // Only the listener stops: it leaves its persistent loop, so its session ran (`Active`).
-    // The dialer ends because its peer left: `Active` when the `Close` reached its persistent
-    // loop, `ClosedByPeer` when it was still draining its initial cycle (the listener's file
-    // can arrive there, within the drain window).
     listener_control.request_stop();
     let (result, events) = accept_thread.join().unwrap();
     assert!(
@@ -155,7 +144,6 @@ fn test_listener_and_dialer_sync_a_folder_both_ways() {
     assert!(events
         .iter()
         .any(|e| matches!(e, SyncEvent::PeerConnected { peer_name, .. } if peer_name == "dialer")));
-    // Our `Hello` announced a single connection: the dialer opened no secondary connection.
     assert!(events.iter().any(|e| matches!(
         e,
         SyncEvent::SyncCycleCompleted {
@@ -209,8 +197,6 @@ fn test_incoming_session_is_refused_when_the_peer_is_not_the_expected_one() {
     dialer.join().unwrap();
 }
 
-/// Runs `client` against a fresh listener and returns how long `accept_bep_tls_stream` took to
-/// give up on it (it must fail: the client never completes a handshake).
 fn handshake_failure_time(
     timeout: Duration,
     client: impl FnOnce(std::net::TcpStream) + Send + 'static,
@@ -239,15 +225,12 @@ fn test_accept_gives_up_on_a_silent_client_after_the_timeout() {
     assert!(elapsed < timeout * 2, "gave up too late: {elapsed:?}");
 }
 
-/// A client sending one byte at a time never lets a single read time out: the timeout must
-/// bound the whole handshake, not each read.
 #[test]
 fn test_accept_gives_up_on_a_trickling_client_after_the_timeout() {
     use std::io::Write;
 
     let timeout = Duration::from_millis(800);
     let elapsed = handshake_failure_time(timeout, |mut tcp| {
-        // A TLS handshake record header announcing 16 KiB, then its body byte by byte.
         let _ = tcp.write_all(&[0x16, 0x03, 0x01, 0x40, 0x00]);
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(6) {
@@ -260,8 +243,6 @@ fn test_accept_gives_up_on_a_trickling_client_after_the_timeout() {
     assert!(elapsed < timeout * 2, "gave up too late: {elapsed:?}");
 }
 
-/// An incoming session announces a single connection in its `Hello`, whatever the application's
-/// `Hello` says: the dialing device then opens no secondary connection to it.
 #[test]
 fn test_incoming_session_announces_a_single_connection() {
     let dir = common::fresh_temp_dir("inbound_single_connection");
@@ -276,7 +257,6 @@ fn test_incoming_session_announces_a_single_connection() {
     let listener = thread::spawn(move || {
         let (tcp, peer_addr) = tcp_listener.accept().unwrap();
         let incoming = accept_bep_tls_stream(&listener_id, tcp, TIMEOUT).unwrap();
-        // The application would announce three connections; the session must not.
         let mut hello = BepHello::new("listener", "test", "1");
         hello.num_connections = 2;
         let params = SessionParams {
@@ -307,7 +287,6 @@ fn test_inbound_accepts_immediate_peer_cluster_config_with_single_reply() {
     let listener_id = DeviceIdentity::from_seed(&[28u8; 32]).unwrap();
     let dialer_id = DeviceIdentity::from_seed(&[29u8; 32]).unwrap();
 
-    // Server storage ONLY has `set_folder_devices` (no `add_local_folder`, matching `vita-syncthing-app`).
     let data = listener_dir.join("data");
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(data.join("vita.txt"), b"from vita").unwrap();
@@ -341,7 +320,6 @@ fn test_inbound_accepts_immediate_peer_cluster_config_with_single_reply() {
         .exchange(&mut stream)
         .unwrap();
 
-    // Immediately send ClusterConfig (like a real Syncthing server dialing the PS Vita).
     let cfg_payload = BepClusterConfig::encode_for_peers(
         &[(
             BepFolder {
@@ -358,15 +336,12 @@ fn test_inbound_accepts_immediate_peer_cluster_config_with_single_reply() {
     );
     write_bep_message(&mut stream, BepMessageType::ClusterConfig, &cfg_payload).unwrap();
 
-    // Server must reply with exactly one ClusterConfig containing `FOLDER` (not empty).
     let (msg_type, payload) = read_bep_message(&mut stream).unwrap();
     assert_eq!(msg_type, BepMessageType::ClusterConfig);
     let reply = BepClusterConfig::decode(&payload).unwrap();
     let reply_ids: Vec<&str> = reply.folders.iter().map(|f| f.id.as_str()).collect();
     assert_eq!(reply_ids, vec![FOLDER]);
 
-    // Send an empty Index and drain messages until the server's Index arrives; ensure no second
-    // ClusterConfig is ever sent.
     let empty_index = BepIndex {
         folder: FOLDER.to_owned(),
         files: Vec::new(),
@@ -409,7 +384,6 @@ fn test_inbound_server_fallback_announces_configured_folder_and_label() {
     let listener_id = DeviceIdentity::from_seed(&[30u8; 32]).unwrap();
     let dialer_id = DeviceIdentity::from_seed(&[31u8; 32]).unwrap();
 
-    // Server storage ONLY has `set_folder_devices` + `set_folder_label` (no `add_local_folder`).
     let srv_data = listener_dir.join("data");
     std::fs::create_dir_all(&srv_data).unwrap();
     std::fs::write(srv_data.join("from_srv.txt"), b"hello from server").unwrap();

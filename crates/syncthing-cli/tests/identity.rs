@@ -1,5 +1,3 @@
-//! Device identity persistence.
-
 mod common;
 
 use std::io::ErrorKind;
@@ -65,7 +63,6 @@ fn a_seed_of_the_wrong_length_is_refused_and_left_alone() {
 
 #[test]
 fn an_unreadable_seed_is_an_error_and_never_replaced() {
-    // A directory where the seed should be: reading it fails, which is not "no seed yet".
     let home = temp_home("identity-unreadable");
     let path = home.join(SEED_FILE);
     std::fs::create_dir_all(&path).unwrap();

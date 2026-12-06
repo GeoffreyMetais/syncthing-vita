@@ -1,7 +1,3 @@
-//! `AddDeviceById` virtual keypad and text entry (`modal_input/add_device.rs`): 9x4 cursor
-//! bounds, typing with `Cross`, `Bksp` / `Clear` / `Add` keys, the 63-character limit, system
-//! keyboard (IME) events and the modal's exits (`Circle`, `R`, `Triangle`, `Start`).
-
 mod common;
 
 use common::{draw, press, rect_of, tap_rect, temp_test_dir};
@@ -13,7 +9,6 @@ use vita_syncthing_app::infrastructure::{
     BTN_SQUARE, BTN_START, BTN_TRIANGLE, BTN_UP,
 };
 
-/// Index of `label` in the keypad.
 fn key(label: &str) -> usize {
     ADD_DEVICE_KEYPAD
         .iter()
@@ -21,7 +16,6 @@ fn key(label: &str) -> usize {
         .unwrap_or_else(|| panic!("{label} is not a keypad key"))
 }
 
-/// State with the virtual keypad shown and the modal parked on keypad cell `keypad_idx`.
 fn keypad_state(name: &str, keypad_idx: usize) -> (String, ConfigRepository, AppState) {
     let dir = temp_test_dir(name);
     let repo = ConfigRepository::new(&dir);
@@ -44,17 +38,14 @@ fn keypad_idx_of(state: &AppState) -> usize {
 #[test]
 fn test_left_stops_at_the_first_column_and_moves_one_cell_otherwise() {
     let (dir, repo, mut state) = keypad_state("keypad-left", 0);
-    // First cell of the grid: nothing to the left.
     press(&mut state, &repo, BTN_LEFT);
     assert_eq!(keypad_idx_of(&state), 0);
-    // First cell of the second row: nothing to the left either (no wrap onto the row above).
     state.modal = ModalDialog::AddDeviceById {
         return_share_idx: None,
         keypad_idx: 9,
     };
     press(&mut state, &repo, BTN_LEFT);
     assert_eq!(keypad_idx_of(&state), 9);
-    // Any other cell moves exactly one cell to the left.
     state.modal = ModalDialog::AddDeviceById {
         return_share_idx: None,
         keypad_idx: 5,
@@ -67,7 +58,6 @@ fn test_left_stops_at_the_first_column_and_moves_one_cell_otherwise() {
 #[test]
 fn test_right_stops_at_the_last_column_and_moves_one_cell_otherwise() {
     let (dir, repo, mut state) = keypad_state("keypad-right", 8);
-    // Last column of the first row: no wrap onto the next row.
     press(&mut state, &repo, BTN_RIGHT);
     assert_eq!(keypad_idx_of(&state), 8);
     state.modal = ModalDialog::AddDeviceById {
@@ -82,16 +72,12 @@ fn test_right_stops_at_the_last_column_and_moves_one_cell_otherwise() {
 #[test]
 fn test_up_and_down_stay_inside_the_four_rows() {
     let (dir, repo, mut state) = keypad_state("keypad-updown", 3);
-    // Up on the first row does nothing.
     press(&mut state, &repo, BTN_UP);
     assert_eq!(keypad_idx_of(&state), 3);
-    // Down from the first row moves a whole row.
     press(&mut state, &repo, BTN_DOWN);
     assert_eq!(keypad_idx_of(&state), 12);
-    // Up from the second row goes back one row.
     press(&mut state, &repo, BTN_UP);
     assert_eq!(keypad_idx_of(&state), 3);
-    // Down on the last row does nothing (the grid has 36 keys, 4 rows).
     state.modal = ModalDialog::AddDeviceById {
         return_share_idx: None,
         keypad_idx: 27,
@@ -135,14 +121,11 @@ fn test_bksp_clear_and_square_edit_the_typed_id() {
     };
     press(&mut state, &repo, BTN_CROSS);
     assert_eq!(state.device_id_input, "ABC");
-    // Square deletes the last character too, whatever the cursor is on.
     press(&mut state, &repo, BTN_SQUARE);
     assert_eq!(state.device_id_input, "AB");
-    // Pressing Bksp on an empty text is harmless.
     state.device_id_input.clear();
     press(&mut state, &repo, BTN_CROSS);
     assert!(state.device_id_input.is_empty());
-    // Clear empties the text.
     state.device_id_input = "ABC".to_owned();
     state.modal = ModalDialog::AddDeviceById {
         return_share_idx: None,
@@ -239,7 +222,6 @@ fn test_system_keyboard_events_set_the_text_and_submit_or_cancel() {
     assert!(!state.ime_active);
     assert!(matches!(state.modal, ModalDialog::AddDeviceById { .. }));
 
-    // An invalid ID (too short for a Short ID) is refused with a toast and keeps the modal open.
     state.device_id_input = "AB".to_owned();
     state.ime_active = true;
     let cmd = common::feed(
@@ -334,14 +316,11 @@ fn test_start_confirms_an_invalid_id_with_a_toast() {
 #[test]
 fn test_only_up_moves_the_cursor_up_from_the_lower_rows() {
     let (dir, repo, mut state) = keypad_state("keypad-up-only", 12);
-    // Cross types the key under the cursor and leaves the cursor where it is.
     press(&mut state, &repo, BTN_CROSS);
     assert_eq!(keypad_idx_of(&state), 12);
     assert_eq!(state.device_id_input, ADD_DEVICE_KEYPAD[12]);
-    // Left from the lower row moves left, not up.
     press(&mut state, &repo, BTN_LEFT);
     assert_eq!(keypad_idx_of(&state), 11);
-    // Right from the lower row moves right, not up.
     press(&mut state, &repo, BTN_RIGHT);
     assert_eq!(keypad_idx_of(&state), 12);
     let _ = std::fs::remove_dir_all(&dir);

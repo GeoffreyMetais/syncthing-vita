@@ -1,12 +1,9 @@
-//! `CreateShare` modal input: pick a share template or browse `ux0:`.
-
 use crate::application::{FolderBrowser, ShareCreation, UserCommand};
 use crate::domain::{ActiveTab, AppState, ModalDialog, PickerMode, NEW_SHARE_TEMPLATES};
 use crate::infrastructure::{
     ConfigRepository, InputFrame, BTN_CIRCLE, BTN_CROSS, BTN_DOWN, BTN_UP,
 };
 
-/// Handles input in the `CreateShare` modal; `row` is the template touched, if any.
 pub fn handle(
     state: &mut AppState,
     repo: &ConfigRepository,

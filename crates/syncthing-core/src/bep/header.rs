@@ -1,10 +1,7 @@
-//! BEP/1.0 post-`Hello` message header: message type and compression mode.
-
 use std::io;
 
 use crate::proto::{decode_varint, encode_varint_field, WireIter};
 
-/// BEP/1.0 message types
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum BepMessageType {
@@ -51,14 +48,12 @@ impl BepMessageType {
     }
 }
 
-/// Compression mode of a BEP frame
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BepCompression {
     None = 0,
     Lz4 = 1,
 }
 
-/// Protobuf header (`Header`) preceding each post-`Hello` message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BepHeader {
     pub msg_type: BepMessageType,

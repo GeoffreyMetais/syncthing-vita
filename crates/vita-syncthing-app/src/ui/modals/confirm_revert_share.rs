@@ -1,6 +1,3 @@
-//! Modal Dialog: Confirmation before reverting a read-only share's local changes
-//! (`START` in `ManageDevices`).
-
 use super::confirm_frame::{draw_confirm_frame, draw_confirm_lines, ConfirmFrame, CONFIRM_PAD_X};
 use crate::domain::interaction::HitMap;
 use crate::domain::AppState;
@@ -8,7 +5,6 @@ use crate::ui::gfx::{with_alpha, FontWeight, Gfx, Icon};
 use crate::ui::i18n;
 use crate::ui::theme::UiTheme;
 
-/// Renders the `ConfirmRevertShare` modal for `shares[share_idx]`.
 pub fn render_confirm_revert_share_modal(
     gfx: &mut Gfx,
     th: &UiTheme,

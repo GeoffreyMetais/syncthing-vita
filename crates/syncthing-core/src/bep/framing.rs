@@ -1,11 +1,8 @@
-//! Post-`Hello` BEP frame reading and writing (`[u16 header len][Header][u32 msg len][payload]`).
-
 use std::io::{self, Read, Write};
 
 use super::header::{BepCompression, BepHeader, BepMessageType};
 use super::lz4::{compress_bep_lz4, decompress_bep_lz4};
 
-/// Writes an uncompressed post-`Hello` BEP message to a stream as a single contiguous frame.
 pub fn write_bep_message<W: Write>(
     stream: &mut W,
     msg_type: BepMessageType,
@@ -14,8 +11,6 @@ pub fn write_bep_message<W: Write>(
     write_bep_frame(stream, msg_type, BepCompression::None, payload)
 }
 
-/// Writes a post-`Hello` BEP message, compressing `payload` with LZ4 when doing so produces a
-/// strictly smaller body and falling back to [`BepCompression::None`] otherwise.
 pub fn write_bep_message_compressed<W: Write>(
     stream: &mut W,
     msg_type: BepMessageType,
@@ -52,14 +47,12 @@ fn write_bep_frame<W: Write>(
     stream.flush()
 }
 
-/// Reads and decompresses (if LZ4) the next post-`Hello` BEP message from a stream.
 pub fn read_bep_message<R: Read>(stream: &mut R) -> io::Result<(BepMessageType, Vec<u8>)> {
     let mut first = [0u8; 1];
     stream.read_exact(&mut first)?;
     read_bep_message_after_first_byte(stream, first[0])
 }
 
-/// Completes reading and decompressing a post-`Hello` BEP message after its first header-length byte (`first_byte`) has been read.
 pub fn read_bep_message_after_first_byte<R: Read>(
     stream: &mut R,
     first_byte: u8,

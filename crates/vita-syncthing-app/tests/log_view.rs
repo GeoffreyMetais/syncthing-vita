@@ -1,6 +1,3 @@
-//! `LogView` window arithmetic, scope switching, history cap and line sanitizing (domain level).
-//! The viewer on screen is covered by `log_viewer.rs`.
-
 use vita_syncthing_app::domain::defaults::LOG_HISTORY_MAX_LINES;
 use vita_syncthing_app::domain::{
     sanitize_log_line, LogScope, LogView, LOG_VIEW_PAGE, LOG_VIEW_ROWS,
@@ -54,12 +51,9 @@ fn test_window_is_empty_without_lines() {
 
 #[test]
 fn test_window_shows_at_most_rows_lines_anchored_on_the_newest() {
-    // Fewer lines than rows: everything is shown.
     assert_eq!(view_at(0).window(10), (0, 10));
     assert_eq!(view_at(0).window(LOG_VIEW_ROWS), (0, LOG_VIEW_ROWS));
-    // One line more than the window: the oldest is scrolled out.
     assert_eq!(view_at(0).window(LOG_VIEW_ROWS + 1), (1, LOG_VIEW_ROWS + 1));
-    // 30 lines: the newest window is 11..30.
     assert_eq!(view_at(0).window(30), (11, 30));
 }
 
@@ -67,7 +61,6 @@ fn test_window_shows_at_most_rows_lines_anchored_on_the_newest() {
 fn test_window_moves_back_with_from_end() {
     assert_eq!(view_at(3).window(30), (8, 27));
     assert_eq!(view_at(11).window(30), (0, 19));
-    // Beyond the oldest line the window stays on the first lines.
     assert_eq!(view_at(100).window(30), (0, 19));
 }
 
@@ -104,7 +97,6 @@ fn test_scroll_newer_moves_back_towards_the_end_and_stops_at_zero() {
 
 #[test]
 fn test_scroll_newer_clamps_a_stale_from_end_first() {
-    // `from_end` was set while the list was longer: it is clamped before stepping.
     let mut view = view_at(50);
     view.scroll_newer(1, 30);
     assert_eq!(view.from_end, 10);
@@ -183,7 +175,6 @@ fn test_history_cap_drops_the_oldest_line_when_exceeded() {
     let mut view = LogView::new();
     view.show_history(lines(LOG_HISTORY_MAX_LINES - 1));
     view.on_line_logged("fills it");
-    // Exactly at the cap: nothing dropped yet.
     assert_eq!(view.history.len(), LOG_HISTORY_MAX_LINES);
     assert_eq!(view.history.first().unwrap(), "line 0");
 
@@ -195,8 +186,6 @@ fn test_history_cap_drops_the_oldest_line_when_exceeded() {
 
 #[test]
 fn test_scrolled_back_window_follows_new_lines() {
-    // Not at the newest line: each logged line shifts the window by one so it keeps showing
-    // the same lines.
     let mut view = view_at(0);
     view.on_line_logged("x");
     assert_eq!(view.from_end, 0, "at the bottom, nothing to keep in place");
@@ -213,8 +202,6 @@ fn test_sanitize_drops_control_characters_and_trims() {
     assert_eq!(sanitize_log_line("a\u{1b}b\u{7f}c"), "abc");
     assert_eq!(sanitize_log_line("tab\tin"), "tabin");
     assert_eq!(sanitize_log_line("\r\n"), "");
-    // Printable non-ASCII is kept.
     assert_eq!(sanitize_log_line("Français é"), "Français é");
-    // Space (0x20) itself is printable and kept inside the line.
     assert_eq!(sanitize_log_line("a b"), "a b");
 }

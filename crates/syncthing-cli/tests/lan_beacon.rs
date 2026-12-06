@@ -1,10 +1,3 @@
-//! Local Discovery behaviour: the `LanBeacon` schedule (answers, own announcements, broadcasts),
-//! the address display, and the daemon's LAN thread.
-//!
-//! Each test holds UDP 21027 exclusively (a plain bind, without `SO_REUSEPORT`). The beacons
-//! then fall back to a random port, so packets sent to them are not shared with any other
-//! program on the machine, and the broadcasts they send are heard by the held socket.
-
 mod common;
 
 use std::net::{SocketAddr, UdpSocket};
@@ -18,10 +11,8 @@ use syncthing_core::{Announce, DeviceId, DeviceIdentity, DISCOVERY_PORT};
 
 use common::{free_port, temp_home, Cli};
 
-/// Serializes the tests that hold UDP 21027.
 static DISCOVERY_PORT_LOCK: Mutex<()> = Mutex::new(());
 
-/// The exclusive holder of UDP 21027, or `None` when another program holds the port.
 fn hold_discovery_port() -> Option<UdpSocket> {
     let socket = UdpSocket::bind(("0.0.0.0", DISCOVERY_PORT)).ok()?;
     socket
@@ -45,7 +36,6 @@ fn announce_packet(id: DeviceId, addresses: &[&str]) -> Vec<u8> {
     .encode_packet()
 }
 
-/// Sends `packet` from `from` to the loopback port `port`.
 fn send(from: &UdpSocket, packet: &[u8], port: u16) {
     from.send_to(packet, ("127.0.0.1", port))
         .expect("send announcement");
@@ -69,7 +59,6 @@ fn beacon_answers_unknown_devices_on_a_bounded_schedule_but_always_answers_confi
     let configured = id(200);
     beacon.set_configured(vec![configured]);
 
-    // Fill the schedule with unknown devices, then announce the configured one last.
     let peer = UdpSocket::bind("127.0.0.1:0").expect("bind peer");
     peer.set_read_timeout(Some(Duration::from_millis(300)))
         .expect("read timeout");
@@ -84,7 +73,6 @@ fn beacon_answers_unknown_devices_on_a_bounded_schedule_but_always_answers_confi
         beacon.step();
     }
 
-    // Every announcement is answered except the unknown devices beyond the schedule.
     let mut replies = 0;
     let mut buf = [0u8; 2048];
     while peer.recv_from(&mut buf).is_ok() {
@@ -150,7 +138,6 @@ fn beacon_broadcasts_its_announcement_once_per_interval() {
     };
     let me = id(9);
     let mut beacon = LanBeacon::bind(our_announce(me, None)).expect("bind beacon");
-    // Each step with nothing to hear waits for the receive timeout: four steps in all.
     for _ in 0..4 {
         assert!(beacon.step().is_none());
     }
@@ -162,8 +149,6 @@ fn beacon_broadcasts_its_announcement_once_per_interval() {
             broadcasts += 1;
         }
     }
-    // One broadcast (global, plus the subnet one when the local address is known) in the
-    // interval; a beacon broadcasting on every step would send at least four.
     assert!(broadcasts >= 1, "the announcement is broadcast");
     assert!(
         broadcasts <= 2,
@@ -187,8 +172,6 @@ fn address_display_names_the_addresses_or_the_source_of_a_device_without_any() {
     );
 }
 
-/// The daemon's LAN thread: a configured device heard on the LAN is dialed at the address it
-/// announced, and its announcement is logged.
 #[test]
 fn daemon_learns_the_lan_address_of_a_configured_device() {
     let _guard = DISCOVERY_PORT_LOCK
@@ -212,7 +195,6 @@ fn daemon_learns_the_lan_address_of_a_configured_device() {
 
     let daemon = cli.spawn_daemon(&["--listen", "none", "--no-global-discovery", "--no-relays"]);
 
-    // The daemon's own broadcast tells where it listens (its port is random here).
     let daemon_source = wait_for_announcement_from(&holder, &daemon_id);
 
     let closed = free_port();
@@ -240,7 +222,6 @@ fn daemon_learns_the_lan_address_of_a_configured_device() {
     );
 }
 
-/// Waits for a broadcast of the device `id` on the held port and returns its source address.
 fn wait_for_announcement_from(holder: &UdpSocket, id: &str) -> SocketAddr {
     let deadline = Instant::now() + Duration::from_secs(15);
     let mut buf = [0u8; 2048];

@@ -1,14 +1,3 @@
-//! Peer discovery: Local Discovery v4 (UDP `21027`), the LAN TCP-scan fallback and Global
-//! Discovery v2 (HTTPS).
-//!
-//! - [`announce`] — `Announce` packet codec and protocol constants (pure, no I/O)
-//! - [`addresses`] — ordering of advertised TCP addresses (pure, no I/O)
-//! - [`local_ip`] — local IPv4 detection
-//! - [`udp`] — UDP broadcast / listen cycle
-//! - [`lan_scan`] — TCP `22000` subnet scan + TLS probe fallback
-//! - [`http`] — minimal HTTP/1.1 client for the Global Discovery / relay pool servers
-//! - [`global`] — Global Discovery v2 lookups; [`global_announce`] — announcements
-
 pub mod addresses;
 pub mod announce;
 pub mod global;

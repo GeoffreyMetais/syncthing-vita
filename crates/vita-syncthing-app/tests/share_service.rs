@@ -1,6 +1,3 @@
-//! `ShareService` use cases with `ConfigRepository` persistence: share creation, device linking,
-//! discovered folders and manual LAN pairing.
-
 mod common;
 
 use common::temp_test_dir;
@@ -32,7 +29,6 @@ fn test_share_service_and_config_repository_roundtrip() {
     assert!(state.shares[0].shared_devices.is_empty());
     assert!(state.pending_folder_offers.is_empty());
 
-    // Link device explicitly to share
     let (_, _, added) =
         ShareService::toggle_device_for_share(&mut state, &repo, 0, dev_id).unwrap();
     assert!(added);
@@ -42,7 +38,6 @@ fn test_share_service_and_config_repository_roundtrip() {
         vec!["vita-savedata".to_owned()]
     );
 
-    // Toggle device off and back on
     let (_, _, added_off) =
         ShareService::toggle_device_for_share(&mut state, &repo, 0, dev_id).unwrap();
     assert!(!added_off);
@@ -53,14 +48,12 @@ fn test_share_service_and_config_repository_roundtrip() {
     assert!(added_again);
     assert_eq!(state.shares[0].shared_devices, vec![dev_id]);
 
-    // An accepted remote folder offer starts paused (enabled = false)
     FolderOfferService::receive(&mut state, &repo, dev_id, "remote-docs", "Remote Docs");
     assert_eq!(state.shares.len(), 1);
     FolderOfferService::accept(&mut state, &repo, 0);
     assert_eq!(state.shares.len(), 2);
     assert!(!state.shares[1].enabled);
 
-    // Reload from disk via ConfigRepository
     let loaded_devs = repo.load_devices();
     let loaded_shares = repo.load_shares();
     assert_eq!(loaded_devs, state.devices);
@@ -83,12 +76,10 @@ fn test_passive_lan_discovery_does_not_auto_link_or_connect() {
         "192.168.1.99:22000",
     );
 
-    // Discovered LAN peer is visible in UI list (`state.devices`) but NOT approved for automatic connection
     assert_eq!(state.devices.len(), 1);
     assert!(!state.has_configured_peers());
     assert!(state.approved_devices().is_empty());
 
-    // Creating a share must NOT auto-link unapproved LAN peers
     let share_idx = ShareService::create_share(
         &mut state,
         &repo,
@@ -99,7 +90,6 @@ fn test_passive_lan_discovery_does_not_auto_link_or_connect() {
     assert!(state.shares[share_idx].shared_devices.is_empty());
     assert!(!state.has_configured_peers());
 
-    // Only when the user manually ticks the peer in ManageDevices does it become approved
     let (_, _, added) =
         ShareService::toggle_device_for_share(&mut state, &repo, share_idx, random_lan_peer)
             .unwrap();
@@ -161,10 +151,8 @@ fn test_sync_peers_excludes_devices_without_active_share() {
     );
     DeviceRegistry::upsert_device(&mut state, &repo, active, "NAS", "192.168.1.52:22000");
 
-    // With no shares yet, approved devices are eligible so folder offers can arrive.
     assert_eq!(state.sync_peers().len(), 3);
 
-    // Once shares exist, only devices linked to at least one enabled share are dialed.
     let s_active =
         ShareService::create_share(&mut state, &repo, "saves", "Saves", &format!("{dir}/saves"));
     ShareService::toggle_device_for_share(&mut state, &repo, s_active, active);
@@ -181,8 +169,6 @@ fn test_sync_peers_excludes_devices_without_active_share() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A LAN announcement is not authenticated: it must not turn a Short ID placeholder into a
-/// full ID (only a TLS session does), and it cannot fill the device list without bound.
 #[test]
 fn test_lan_announcement_never_upgrades_a_short_id_placeholder() {
     use vita_syncthing_app::domain::defaults::MAX_DISCOVERED_PEERS;
@@ -196,14 +182,12 @@ fn test_lan_announcement_never_upgrades_a_short_id_placeholder() {
         DeviceRegistry::add_device_by_input(&mut state, &repo, &prefix, None).unwrap();
     assert!(is_short);
 
-    // Someone announces an ID sharing the prefix.
     let mut forged = real;
     forged.0[20] ^= 0xFF;
     assert!(placeholder.matches_peer(&forged));
     DeviceRegistry::register_discovered_peer(&mut state, forged, "LAN Peer", "192.168.1.66:22000");
     assert_eq!(state.devices[0].device_id, placeholder);
 
-    // The real device proves its identity over TLS: the placeholder becomes its full ID.
     DeviceRegistry::upsert_device(&mut state, &repo, real, "NAS", "192.168.1.10:22000");
     assert_eq!(state.devices[0].device_id, real);
 
@@ -231,12 +215,10 @@ fn create_share_on_an_existing_folder_updates_it_and_offers_it_when_linked() {
 
     let first = format!("{}/first", dir);
     ShareService::create_share(&mut state, &repo, "docs", "Docs", &first);
-    ShareService::toggle_selected_share(&mut state, &repo); // paused, nothing linked yet
+    ShareService::toggle_selected_share(&mut state, &repo);
     assert!(!state.shares[0].enabled);
     state.pending_folder_offers.clear();
 
-    // Re-creating an existing folder updates it in place and re-enables it. No device is linked,
-    // so no folder offer is queued.
     let second = format!("{}/second", dir);
     let idx = ShareService::create_share(&mut state, &repo, "docs", "Docs v2", &second);
     assert_eq!(idx, 0);
@@ -251,7 +233,6 @@ fn create_share_on_an_existing_folder_updates_it_and_offers_it_when_linked() {
     );
     assert_eq!(repo.load_shares()[0].target_path, second);
 
-    // Once a device is linked, re-creating the share queues its folder offer.
     ShareService::toggle_device_for_share(&mut state, &repo, 0, dev).unwrap();
     state.pending_folder_offers.clear();
     ShareService::create_share(&mut state, &repo, "docs", "Docs v3", &second);
@@ -271,7 +252,6 @@ fn update_selected_share_target_trims_saves_and_returns_to_overview() {
     state.config_dirty = false;
     state.active_tab = vita_syncthing_app::domain::ActiveTab::FolderPicker;
 
-    // Selected share is `b` (the last created one).
     let chosen = format!("{}/moved/", dir);
     ShareService::update_selected_share_target(&mut state, &repo, &chosen);
 
@@ -299,7 +279,6 @@ fn update_selected_share_target_trims_saves_and_returns_to_overview() {
         .iter()
         .any(|l| l == &format!("Target directory updated for b -> {}", expected)));
 
-    // Without a selected share nothing changes and the tab stays.
     state.selected_share_idx = 7;
     state.config_dirty = false;
     state.active_tab = vita_syncthing_app::domain::ActiveTab::FolderPicker;
@@ -325,7 +304,6 @@ fn toggle_selected_share_pauses_and_resumes_with_the_matching_offers_and_message
     state.pending_folder_offers.clear();
     state.config_dirty = false;
 
-    // Pausing a share with linked devices queues nothing and reports "Paused".
     ShareService::toggle_selected_share(&mut state, &repo);
     assert!(!state.shares[0].enabled);
     assert!(state.pending_folder_offers.is_empty());
@@ -340,7 +318,6 @@ fn toggle_selected_share_pauses_and_resumes_with_the_matching_offers_and_message
     );
     assert!(state.logs.iter().any(|l| l == "Share pics is now Paused"));
 
-    // Resuming a share with linked devices queues its offer and reports "Active".
     state.config_dirty = false;
     ShareService::toggle_selected_share(&mut state, &repo);
     assert!(state.shares[0].enabled);
@@ -354,15 +331,13 @@ fn toggle_selected_share_pauses_and_resumes_with_the_matching_offers_and_message
     );
     assert!(state.logs.iter().any(|l| l == "Share pics is now Active"));
 
-    // Resuming a share without any linked device queues nothing.
     ShareService::create_share(&mut state, &repo, "empty", "Empty", &format!("{}/e", dir));
     state.pending_folder_offers.clear();
-    ShareService::toggle_selected_share(&mut state, &repo); // pause `empty`
-    ShareService::toggle_selected_share(&mut state, &repo); // resume it
+    ShareService::toggle_selected_share(&mut state, &repo);
+    ShareService::toggle_selected_share(&mut state, &repo);
     assert!(state.shares[1].enabled);
     assert!(state.pending_folder_offers.is_empty());
 
-    // No selected share: nothing happens.
     state.selected_share_idx = 9;
     state.config_dirty = false;
     ShareService::toggle_selected_share(&mut state, &repo);
@@ -391,12 +366,10 @@ fn toggle_device_reports_the_known_device_name_and_the_link_state() {
         ShareService::toggle_device_for_share(&mut state, &repo, 0, laptop).unwrap();
     assert_eq!((name.as_str(), added), ("Laptop", true));
 
-    // A device unknown to the registry is named by its short ID.
     let (_, name, _) =
         ShareService::toggle_device_for_share(&mut state, &repo, 0, unknown).unwrap();
     assert_eq!(name, unknown.short());
 
-    // Unlinking reports `added == false`; an unknown share index yields nothing.
     let (_, _, added) = ShareService::toggle_device_for_share(&mut state, &repo, 0, phone).unwrap();
     assert!(!added);
     assert!(ShareService::toggle_device_for_share(&mut state, &repo, 4, phone).is_none());
@@ -422,7 +395,6 @@ fn linking_a_discovered_peer_only_clears_that_peer_from_the_unpaired_list() {
         "other discovered peers stay unpaired"
     );
 
-    // Unlinking the only share of `a`: it is no longer approved, so it is listed as discovered again.
     ShareService::toggle_device_for_share(&mut state, &repo, 0, a).unwrap();
     assert!(state.is_unpaired_lan_peer(&a));
     assert!(state.is_unpaired_lan_peer(&b));

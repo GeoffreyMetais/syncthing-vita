@@ -1,5 +1,3 @@
-//! German (`de`) string catalog for VitaSyncthing.
-
 use super::{Messages, Strings};
 use crate::domain::Language;
 
@@ -7,7 +5,6 @@ pub static STRINGS_DE: Strings = Strings {
     messages: &MESSAGES_DE,
     language: Language::German,
 
-    // Common Actions
     action_cancel: "Abbrechen",
     action_save: "Speichern",
     action_delete: "Löschen",
@@ -43,7 +40,6 @@ pub static STRINGS_DE: Strings = Strings {
     action_hide_keyboard: "Tastatur ausblenden",
     action_backspace: "Rücktaste",
 
-    // Status Badges & Chips
     status_ready: "Bereit",
     status_offline: "Offline",
     status_syncing: "Synchronisiere",
@@ -54,7 +50,6 @@ pub static STRINGS_DE: Strings = Strings {
     share_mode_read_only: "Nur lesen",
     share_mode_send_only: "Nur senden",
 
-    // Navigation & Sidebar
     tab_overview: "Übersicht",
     tab_files: "Dateien",
     tab_settings: "Einstellungen",
@@ -66,7 +61,6 @@ pub static STRINGS_DE: Strings = Strings {
     protocol_tls: "BEP/1.0 TLS 1.3",
     protocol_discovery: "UDP 21027...",
 
-    // Controller Hints
     hint_navigate: "Navigieren",
     hint_select: "Auswählen",
     hint_toggle: "Umschalten",
@@ -96,24 +90,20 @@ pub static STRINGS_DE: Strings = Strings {
     hint_confirm_add: "Bestätigen & Hinzufügen",
     hint_type_key: "Taste drücken",
 
-    // Screen 1: Dashboard (Overview)
     dashboard_title: "Übersicht",
     hero_this_device: "Dieses Gerät",
     hero_device_name: "PlayStation Vita",
     hero_device_id_label: "Geräte-ID",
 
-    // Screen 2: Shared Folders
     msg_no_shares: "Noch keine freigegebenen Ordner eingerichtet",
     msg_no_shares_hint_1: "Dreieck (Neue Freigabe) drücken, um einen Ordner freizugeben,",
     msg_no_shares_hint_2: "oder die Sync-Karte antippen, um Freigaben zu importieren.",
 
-    // Screen 3: Files & Folder Picker
     picker_title_create: "Ordner freigeben",
     picker_subtitle_create: "Wähle einen Ordner zum Freigeben oder öffne ihn zum Durchsuchen",
     picker_title_choose: "Zielordner wählen",
     picker_default_share: "Standard-Freigabe",
 
-    // Screen 4: Settings & Protocol Log
     settings_title: "Einstellungen & Log",
     settings_subtitle: "Anzeige & BEP/1.0",
     settings_sec_display: "ANZEIGE & OLED-SCHONER",
@@ -132,7 +122,6 @@ pub static STRINGS_DE: Strings = Strings {
     settings_language_system: "Systemsprache",
     action_change_language: "Sprache ändern",
 
-    // Log viewer
     logs_title: "Protokoll",
     logs_scope_session: "Diese Sitzung",
     logs_scope_history: "Gesamter Verlauf · syncthing.log",
@@ -143,15 +132,12 @@ pub static STRINGS_DE: Strings = Strings {
     hint_older: "Älter",
     hint_newer: "Neuer",
 
-    // Screensaver
     saver_wake_hint: "Tippe auf den Bildschirm oder drücke eine Taste",
 
-    // Modals: Create Share
     modal_create_share_title: "Neue Freigabe erstellen",
     modal_create_share_subtitle: "Wähle eine Vorlage oder durchsuche ux0: für eine neue Freigabe",
     modal_create_share_browse_sub: "Interaktiven ux0:-Dateibrowser öffnen",
 
-    // Modals: Manage Devices
     modal_manage_devices_default_title: "Freigabe",
     modal_manage_devices_subtitle_incomplete:
         "Verknüpfe mindestens ein Gerät, um die Freigabe zu erstellen",
@@ -163,7 +149,6 @@ pub static STRINGS_DE: Strings = Strings {
     modal_manage_devices_empty_hint:
         "Drücke Quadrat (Über ID hinzufügen) oder Dreieck zum Scannen.",
 
-    // Modals: Add Device
     modal_add_device_title: "Remote-Gerät über ID hinzufügen",
     modal_add_device_subtitle:
         "Gib die 7-stellige Kurz-ID oder die vollständige 56-stellige Geräte-ID ein",
@@ -174,21 +159,18 @@ pub static STRINGS_DE: Strings = Strings {
     modal_add_device_name_empty: "(tippen, um Name einzugeben)",
     modal_add_device_confirm: "Gerät hinzufügen",
 
-    // Modals: Confirm Delete
     modal_delete_share_title: "Diese Freigabe löschen?",
     modal_delete_share_subtitle:
         "Der Ordner wird nicht mehr mit verknüpften Geräten synchronisiert",
     modal_delete_share_decline_hint:
         "Angebote von Peers werden abgelehnt (in Einstellungen änderbar).",
 
-    // Modals: Confirm Revert (read-only share)
     action_revert: "Zurücksetzen",
     modal_revert_title: "Lokale Änderungen zurücksetzen?",
     modal_revert_subtitle: "Die Version der Geräte ersetzt die der PS Vita",
     modal_revert_added_hint: "Auf der PS Vita hinzugefügte Dateien werden gelöscht.",
     modal_revert_restored_hint: "Geänderte oder gelöschte Dateien werden neu geladen.",
 
-    // Modals: Confirm Quit
     modal_quit_title: "VitaSync beenden?",
     modal_quit_subtitle:
         "Bestätige, ob du die Anwendung schließen und zum LiveArea zurückkehren möchtest",
@@ -197,7 +179,6 @@ pub static STRINGS_DE: Strings = Strings {
     modal_quit_idle_ready: "Möchtest du VitaSync wirklich beenden?",
     modal_quit_idle_hint: "Alle Freigaben und Einstellungen sind sicher auf ux0: gespeichert.",
 
-    // Modals: Device ID
     modal_device_id_title: "PS Vita Syncthing Geräte-ID",
     modal_device_id_subtitle: "Scanne den QR-Code in Syncthing oder gib die 56-stellige ID ein",
     modal_device_id_scan_web: "In Syncthing scannen (Web / App)",
@@ -207,23 +188,19 @@ pub static STRINGS_DE: Strings = Strings {
     modal_device_id_full_label: "Vollständige 56-stellige Geräte-ID:",
     modal_device_id_scan_hint: "Auf Smartphone/PC: Syncthing > Geräte > Hinzufügen > QR scannen",
 
-    // Modals: Folder Offer
     modal_folder_offer_title: "Neuer freigegebener Ordner",
     modal_folder_offer_hint:
         "Annehmen, um einen Pfad auf ux0: zu wählen. Vor Aktivierung erfolgt kein Sync.",
 
-    // Modals: Device Offer
     modal_device_offer_title: "Neues Gerät",
     modal_device_offer_hint:
         "Nach Annahme darf dieses Gerät verbinden und freigegebene Ordner anbieten.",
     modal_device_offer_via_relay: "ein Syncthing-Relay",
 
-    // Modals: Scan QR
     modal_scan_qr_title: "Geräte-ID QR-Code scannen",
     modal_scan_qr_subtitle: "Syncthing: Aktionen > ID anzeigen, dann Rückkamera darauf richten",
 };
 
-/// DE templates for `UiText` messages.
 pub static MESSAGES_DE: Messages = Messages {
     ready_tap_sync_card: "Bereit · Sync-Karte antippen zum Synchronisieren",
     ready_manual_pairing: "Bereit (LAN, manuell)",

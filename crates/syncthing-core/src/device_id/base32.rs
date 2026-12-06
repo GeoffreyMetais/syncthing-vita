@@ -1,8 +1,5 @@
-//! RFC 4648 Base32 and Luhn mod 32 primitives used by Syncthing Device IDs.
-
 pub(super) const BASE32_ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-/// Encodes 32 bytes into RFC 4648 Base32 without padding (52 characters for 256 bits).
 pub(super) fn base32_encode(data: &[u8; 32]) -> String {
     let mut out = String::with_capacity(52);
     let mut buffer: u32 = 0;
@@ -24,7 +21,6 @@ pub(super) fn base32_encode(data: &[u8; 32]) -> String {
     out
 }
 
-/// Decodes Base32 characters (`A-Z`, `2-7`) into `out` (MSB-first, 5 bits per character).
 pub(super) fn base32_decode_prefix(b32_chars: &[u8], out: &mut [u8]) -> Option<()> {
     let mut buffer: u32 = 0;
     let mut bits_left: u8 = 0;
@@ -48,7 +44,6 @@ pub(super) fn base32_decode_prefix(b32_chars: &[u8], out: &mut [u8]) -> Option<(
     Some(())
 }
 
-/// Computes the Luhn mod 32 check character used by Syncthing Device IDs.
 pub(super) fn luhn_mod32_check_char(chunk: &[u8]) -> u8 {
     let mut factor = 1usize;
     let mut sum = 0usize;

@@ -1,6 +1,3 @@
-//! `.cfg` field escaping: text received from peers (device names, folder IDs and labels) can
-//! never forge fields or lines in `devices.cfg`, `shares.cfg` or `ignored_folders.cfg`.
-
 mod common;
 
 use common::temp_test_dir;
@@ -83,7 +80,6 @@ fn test_invalid_linked_device_entries_are_dropped_on_load() {
 fn test_interrupted_config_replacement_restores_the_backup() {
     let dir = temp_test_dir("cfg-interrupted");
     let repo = ConfigRepository::new(&dir);
-    // State left by a replacement interrupted after the old file was set aside.
     std::fs::write(
         format!("{}/shares.cfg.bak", dir),
         format!("docs|Docs|ux0:docs|1|{}\n", PEER.to_hex()),
@@ -95,7 +91,6 @@ fn test_interrupted_config_replacement_restores_the_backup() {
     assert_eq!(shares.len(), 1);
     assert_eq!(shares[0].folder_id, "docs");
 
-    // A normal save leaves no backup behind.
     repo.save_shares(&shares);
     assert!(!std::path::Path::new(&format!("{}/shares.cfg.bak", dir)).exists());
     assert_eq!(repo.load_shares().len(), 1);
@@ -110,7 +105,6 @@ fn test_escape_uses_the_exact_percent_codes() {
     assert_eq!(escape_field("x\ry"), "x%0Dy");
     assert_eq!(escape_field("plain text"), "plain text");
     assert_eq!(escape_field(""), "");
-    // The escape character itself is escaped first, so an escaped text is never ambiguous.
     assert_eq!(escape_field("%7C"), "%257C");
     assert_eq!(unescape_field("%257C"), "%7C");
 }

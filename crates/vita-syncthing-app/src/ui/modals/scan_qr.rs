@@ -1,5 +1,3 @@
-//! Modal Dialog: rear-camera viewfinder to scan a remote device's Syncthing Device ID QR code.
-
 use crate::domain::interaction::{HitMap, PadKey};
 use crate::domain::AppState;
 use crate::ui::gfx::{Align, FontWeight, Gfx, Icon, PadButton};
@@ -12,7 +10,6 @@ use crate::ui::widgets::{
     ModalHeader,
 };
 
-/// Renders the `ScanDeviceQr` modal: live camera preview with a viewfinder frame.
 pub fn render_scan_qr_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits: &mut HitMap) {
     let s = i18n::strings(state.language);
     let (_, _, w, h) = scan_qr_modal_rect();
@@ -59,7 +56,6 @@ pub fn render_scan_qr_modal(gfx: &mut Gfx, th: &UiTheme, state: &AppState, hits:
     );
 }
 
-/// Camera frame (or status text) with corner brackets marking where to place the QR code.
 fn draw_viewfinder(gfx: &mut Gfx, th: &UiTheme, state: &AppState, vx: i32, vy: i32) {
     let (vw, vh) = (SCAN_QR_VIEW_W, SCAN_QR_VIEW_H);
     gfx.rect(vx, vy, vw, vh, th.bg);
@@ -94,7 +90,6 @@ fn draw_viewfinder(gfx: &mut Gfx, th: &UiTheme, state: &AppState, vx: i32, vy: i
 
     draw_gray_image(gfx, vx, vy, vw, vh, &state.qr_preview);
 
-    // Square target in the centre with accent corner brackets
     let side = vh - 60;
     let tx = (vx + (vw - side) / 2) as f32;
     let ty = (vy + 30) as f32;

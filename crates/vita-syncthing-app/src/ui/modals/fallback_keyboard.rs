@@ -1,21 +1,16 @@
-//! On-screen fallback Base32 keypad component for manual device ID entry.
-//! Shown on demand (`Virtual Keyboard`) as a touch/gamepad fallback to the PS Vita System Keyboard (`SceIme`).
-
 use crate::domain::interaction::{HitMap, UiAction};
 use crate::domain::ADD_DEVICE_KEYPAD;
 use crate::ui::gfx::{Align, Color, FontWeight, Gfx};
 use crate::ui::theme::UiTheme;
 use crate::ui::widgets::declare_touch;
 
-/// Grid layout constants for the 36-key (9x4) Base32 keypad.
 pub const KEYPAD_COLS: usize = 9;
 pub const KEYPAD_CELL_W: i32 = 68;
 pub const KEYPAD_CELL_H: i32 = 38;
 pub const KEYPAD_GAP: i32 = 4;
-pub const KEYPAD_STEP_X: i32 = KEYPAD_CELL_W + KEYPAD_GAP; // 72
-pub const KEYPAD_STEP_Y: i32 = KEYPAD_CELL_H + KEYPAD_GAP; // 42
+pub const KEYPAD_STEP_X: i32 = KEYPAD_CELL_W + KEYPAD_GAP;
+pub const KEYPAD_STEP_Y: i32 = KEYPAD_CELL_H + KEYPAD_GAP;
 
-/// Returns the color palette `(bg, fg, outline)` for a keypad button.
 pub fn keypad_button_colors(th: &UiTheme, label: &str, is_sel: bool) -> (Color, Color, Color) {
     let is_add = label == "Add";
     let is_action = label == "Bksp" || label == "Clear";
@@ -45,7 +40,6 @@ pub fn keypad_button_colors(th: &UiTheme, label: &str, is_sel: bool) -> (Color, 
     (bg, fg, outline)
 }
 
-/// Renders the 9x4 Quick Base32 Keypad on screen.
 pub fn draw_fallback_keypad(
     gfx: &mut Gfx,
     th: &UiTheme,
@@ -62,7 +56,6 @@ pub fn draw_fallback_keypad(
         let kx = origin_x + col * KEYPAD_STEP_X;
         let ky = grid_y + row * KEYPAD_STEP_Y;
         let is_sel = idx == selected_idx && !ime_active;
-        // Touching a key types it.
         declare_touch(
             hits,
             kx,

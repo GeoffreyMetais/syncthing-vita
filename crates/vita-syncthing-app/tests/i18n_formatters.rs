@@ -1,6 +1,3 @@
-//! Exact output of the dynamic formatters of `ui::i18n::Strings` in all five languages, of the
-//! `{placeholder}` filler and of the `Messages` templates of parameterised `UiText` values.
-
 use syncthing_core::DeviceIdParseError;
 use vita_syncthing_app::domain::{Language, UiText};
 use vita_syncthing_app::ui::i18n::messages::fill;
@@ -24,7 +21,6 @@ fn test_fill_replaces_every_occurrence_and_keeps_unknown_keys() {
     assert_eq!(fill("{a}-{c}", &[("a", &"ok")]), "ok-{c}");
     assert_eq!(fill("no placeholders", &[("a", &1)]), "no placeholders");
     assert_eq!(fill("{a}{a}", &[]), "{a}{a}");
-    // Values are inserted as is, even when they look like placeholders.
     assert_eq!(fill("[{a}]", &[("a", &"{b}")]), "[{b}]");
 }
 
@@ -183,7 +179,6 @@ fn test_screensaver_syncing_line_with_and_without_percentage() {
             "{lang:?}"
         );
     }
-    // Zero per cent is still a percentage.
     assert_eq!(
         cat(Language::English).fmt_saver_syncing(Some(0), "f"),
         "Syncing 0% · f"

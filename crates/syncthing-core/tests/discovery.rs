@@ -1,5 +1,3 @@
-//! Local Discovery v4: `Announce` codec and advertised address resolution.
-
 use std::net::SocketAddr;
 
 use syncthing_core::{resolve_peer_tcp_addrs, Announce, DeviceId};
