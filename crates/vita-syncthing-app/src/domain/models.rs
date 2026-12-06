@@ -114,13 +114,26 @@ pub enum ThemeMode {
     Dark = 0,
     #[default]
     Oled = 1,
+    SyncthingDark = 2,
+    SyncthingLight = 3,
 }
 
 impl ThemeMode {
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Oled => Self::Dark,
+            Self::Dark => Self::SyncthingDark,
+            Self::SyncthingDark => Self::SyncthingLight,
+            Self::SyncthingLight => Self::Oled,
+        }
+    }
+
     pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Dark => "dark",
             Self::Oled => "oled",
+            Self::SyncthingDark => "syncthing-dark",
+            Self::SyncthingLight => "syncthing-light",
         }
     }
 
@@ -128,6 +141,8 @@ impl ThemeMode {
         match s.trim().to_ascii_lowercase().as_str() {
             "dark" | "0" => Some(Self::Dark),
             "oled" | "1" => Some(Self::Oled),
+            "syncthing-dark" | "syncthing_dark" | "2" => Some(Self::SyncthingDark),
+            "syncthing-light" | "syncthing_light" | "3" => Some(Self::SyncthingLight),
             _ => None,
         }
     }
