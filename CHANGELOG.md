@@ -9,6 +9,30 @@ GitHub Release carrying the `SYNCTHING.vpk` asset.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- Official **Syncthing Dark and Light UI themes**, inspired by the Syncthing Web UI (Bootstrap
+  dark/light greys, Syncthing blue accents), with per-theme corner radii and theme-aware colours
+  so every screen stays legible in light mode. Theme cycling is now
+  `OLED → Dark → Syncthing Dark → Syncthing Light`
+  ([#56](https://github.com/GeoffreyMetais/syncthing-vita/pull/56)).
+
+### Internal
+
+- Factorized duplicated code across `vita-syncthing-app` and `syncthing-core`: shared modal
+  chrome, unified offer modals, a common `ScrollWindow`, shared `.cfg` row helpers, and merged
+  revert/override request handling — net -359 lines with no behavior change
+  ([#54](https://github.com/GeoffreyMetais/syncthing-vita/pull/54)).
+- Removed all Rust comments from the codebase and added a no-comments rule to `AGENTS.md`
+  ([#57](https://github.com/GeoffreyMetais/syncthing-vita/pull/57)).
+- CI now uses the stable Rust toolchain as the base in all jobs
+  ([#52](https://github.com/GeoffreyMetais/syncthing-vita/pull/52)).
+- `AGENTS.md` gained a *Working Principles* section (think before coding, simplicity first,
+  surgical changes, goal-driven)
+  ([#53](https://github.com/GeoffreyMetais/syncthing-vita/pull/53)).
+
 ## [0.2.0] - 2026-11-24
 
 ### Added
@@ -131,6 +155,7 @@ the official Syncthing apps.
   and developer READMEs for `syncthing-core` and `syncthing-cli`
   ([#29](https://github.com/GeoffreyMetais/syncthing-vita/pull/29)).
 
-[Unreleased]: https://github.com/GeoffreyMetais/syncthing-vita/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/GeoffreyMetais/syncthing-vita/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/GeoffreyMetais/syncthing-vita/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/GeoffreyMetais/syncthing-vita/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/GeoffreyMetais/syncthing-vita/releases/tag/v0.1.0

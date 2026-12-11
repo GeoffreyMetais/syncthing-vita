@@ -12,32 +12,26 @@ official Syncthing apps you already run: there is nothing to install on the othe
   <img src="docs/readme/1_overview.png" width="640" alt="Overview: the PS Vita device card and three shared folders">
 </p>
 
-> **Status:** early but usable (v0.2.0). It syncs real folders with desktop Syncthing every
+> **Status:** early but usable (v0.3.0). It syncs real folders with desktop Syncthing every
 > day, and it is written to never lose a file, but keep a backup of anything you would hate to
 > lose, as with any young sync tool.
 
 ---
 
-## What's new in v0.2.0
+## What's new in v0.3.0
 
-Highlights of [v0.2.0](https://github.com/GeoffreyMetais/syncthing-vita/releases/tag/v0.2.0)
+Highlights of [v0.3.0](https://github.com/GeoffreyMetais/syncthing-vita/releases/tag/v0.3.0)
 (full list in [CHANGELOG.md](CHANGELOG.md)):
 
-- **The Vita is now reachable inbound**: it listens on TCP port 22000, joins a public relay and
-  announces itself on Global Discovery, even with no paired device. Unknown devices that connect
-  get a consent dialog (accept / decline / decide later).
-- **Send Only shares** alongside Receive Only, with *Override Changes*; the **Vita game saves
-  preset** (`ux0:user/00/savedata`) is back.
-- **Touch-drag scrolling** of the share list and of the log viewer.
-- **Faster, more reliable off-LAN sync**: Global Discovery starts at launch, LAN addresses win
-  over public IPs, and behind a NAT the app advertises its relay (or the UPnP/NAT-PMP mapped
-  port) instead of an unreachable address.
-- **Protocol fixes and features** in `syncthing-core`: no more disconnects from real Syncthing
-  servers, LZ4 compression, `.stignore`, rolling weak-hash block reuse, secondary 1+2
-  connections, extended metadata / Unix symlinks / introducer devices, `.stversions` versioning,
-  Receive Encrypted folders.
-- **Security and quality**: all `cargo audit` vulnerabilities fixed, TLS 1.2 ChaCha20 hardened,
-  and CI now covers E2E sync over LAN and the Internet, including inbound scenarios.
+- **Official Syncthing Dark and Light themes**: colour palettes inspired by the Syncthing Web UI,
+  with crisper corners and theme-aware colours so every screen stays legible in light mode.
+- **Leaner codebase**: duplicated code factorized across the app and the core library
+  (-359 lines, no behavior change), and all Rust comments removed.
+- **CI on stable Rust**: every CI job now uses the stable toolchain as its base.
+
+See also [v0.2.0](https://github.com/GeoffreyMetais/syncthing-vita/releases/tag/v0.2.0) for
+inbound reachability, Send Only shares, touch-drag scrolling, and the `syncthing-core` protocol
+fixes and features.
 
 ---
 
